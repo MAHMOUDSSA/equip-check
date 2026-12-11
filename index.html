@@ -382,38 +382,44 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
         const h = Math.max(120, Math.round(size * baseImg.height / baseImg.width));
         const base = grayAt(baseImg, w, h, 1);
         const qa = quarter(base, w, h);
-        const steps = [0.78, 0.86, 0.94, 1, 1.07, 1.16, 1.28];
+        const steps = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4];
+        let lastText = '';
         return {
             w: w,
             h: h,
             analyse: function (frameCanvas) {
                 let best = null;
                 for (let k = 0; k < steps.length; k++) {
-                    const s = steps[k];
-                    const g = grayFromCanvas(frameCanvas, w, h, s);
+                    const sc = steps[k];
+                    const g = grayFromCanvas(frameCanvas, w, h, sc);
                     const qb = quarter(g, w, h);
-                    const r = bestShiftR(qa, qb, 6);
-                    if (!best || r.cost < best.cost) best = { scale: s, dx: r.dx * 4, dy: r.dy * 4, cost: r.cost };
+                    const r = bestShiftR(qa, qb, 12);
+                    if (!best || r.cost < best.cost) best = { scale: sc, dx: r.dx * 4, dy: r.dy * 4, cost: r.cost };
                 }
                 const dxFrac = best.dx / w;
                 const dyFrac = best.dy / h;
                 const scaleErr = best.scale - 1;
+                const nearX = Math.abs(dxFrac) <= 0.05;
+                const nearY = Math.abs(dyFrac) <= 0.06;
+                const nearS = Math.abs(scaleErr) <= 0.1;
                 let text;
                 let ready = false;
-                if (Math.abs(scaleErr) > 0.1) {
-                    text = scaleErr > 0 ? 'اتقدّم ناحية المعدة' : 'ابعد شوية لورا';
-                } else if (Math.abs(dxFrac) > 0.04) {
-                    text = dxFrac > 0 ? 'اتحرك ناحية اليمين' : 'اتحرك ناحية الشمال';
-                } else if (Math.abs(dyFrac) > 0.04) {
-                    text = dyFrac > 0 ? 'انزل شوية' : 'ارفع الكاميرا شوية';
-                } else if (Math.abs(scaleErr) > 0.05 || Math.abs(dxFrac) > 0.022 || Math.abs(dyFrac) > 0.022) {
-                    text = 'قرّب أكتر — لسه مش مطابق';
-                } else {
+                if (nearS && nearX && nearY) {
                     ready = true;
                     text = 'تمام، صوّر دلوقتي';
+                } else if (Math.abs(scaleErr) > 0.1) {
+                    text = scaleErr > 0 ? 'اتقدّم خطوة ناحية المعدة' : 'ابعد خطوة لورا';
+                } else if (Math.abs(dxFrac) > 0.05) {
+                    text = dxFrac > 0 ? 'اتحرك شوية يمين' : 'اتحرك شوية شمال';
+                } else if (Math.abs(dyFrac) > 0.06) {
+                    text = dyFrac > 0 ? 'نزّل الموبايل شوية' : 'ارفع الموبايل شوية';
+                } else {
+                    text = 'قربت — كمان شوية';
                 }
+                lastText = text;
                 return { scale: best.scale, dx: best.dx, dy: best.dy, ready: ready, text: text, cost: best.cost };
-            }
+            },
+            last: function () { return lastText; }
         };
     }
 
@@ -492,7 +498,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             const matchFrac = sampled.length ? matched / sampled.length : 0;
 
             // لو الصورتين مش من نفس الزاوية أو المسافة، منعطي حكمش
-            if (matchFrac < 0.45 || align.atEdge || align.relCost > 0.85) {
+            if (matchFrac < 0.35 || align.atEdge || align.relCost > 1.1) {
                 return {
                     ok: false,
                     problem: 'الصورتين مش من نفس الزاوية أو نفس المسافة. صوّر تاني من نفس المكان اللي صوّرت منه الأساس.',
@@ -1251,21 +1257,34 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             var stream = null;
             var timer = null;
             var guide = null;
-            try {
-                if (window.EquipCompare && window.EquipCompare.createGuide) {
-                    guide = window.EquipCompare.createGuide(ghostImg, 240);
-                }
-            } catch (e) { guide = null; }
             var frame = document.createElement('canvas');
-            if (guide) { frame.width = guide.w; frame.height = guide.h; }
-            var frameCtx = guide ? frame.getContext('2d', { willReadFrequently: true }) : null;
+            var frameCtx = null;
+            function makeGuide() {
+                if (guide) return;
+                try {
+                    if (!window.EquipCompare || !window.EquipCompare.createGuide) return;
+                    if (!ghostImg.naturalWidth) return;
+                    guide = window.EquipCompare.createGuide(ghostImg, 240);
+                    frame.width = guide.w;
+                    frame.height = guide.h;
+                    frameCtx = frame.getContext('2d', { willReadFrequently: true });
+                } catch (e) { guide = null; }
+            }
+            if (ghostImg.decode) {
+                ghostImg.decode().then(makeGuide).catch(makeGuide);
+            } else if (ghostImg.complete) {
+                makeGuide();
+            } else {
+                ghostImg.onload = makeGuide;
+            }
             function tick() {
+                if (!guide) makeGuide();
                 if (!guide || !stream || !video.videoWidth) return;
                 try {
                     frameCtx.drawImage(video, 0, 0, frame.width, frame.height);
                     var out = guide.analyse(frame);
                     guideLine.textContent = out.text;
-                    guideLine.style.background = out.ready ? 'rgba(20,120,80,0.9)' : 'rgba(0,0,0,0.62)';
+                    guideLine.style.background = out.ready ? 'rgba(20,120,80,0.92)' : 'rgba(0,0,0,0.62)';
                 } catch (e) { }
             }
             if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
