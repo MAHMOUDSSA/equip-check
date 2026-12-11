@@ -179,6 +179,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
     const TEXT = {
         noNumber: 'غير مطابق: رقم المعدة في الصورة مش زي الأساس، أو الرقم مش واضح. اتأكد إنك بتصور نفس المعدة وصوّر أقرب شوية.',
         twoNumbers: 'في أكتر من رقم في الصورة. صوّر المعدة لوحدها.',
+        framing: 'المعدة طالعة في الصورة بحجم مختلف عن الأساس. قرّب أو ابعد لحد ما تبقى زي صورة الأساس، وصوّر تاني.',
         clean: 'مفيش تغيير'
     };
 
@@ -320,17 +321,26 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
         if (best.score < -1) return { ok: false, reason: 'weak', ncc: 0, margin: 0, text: TEXT.noNumber };
 
         let rival = -2;
+        let rivalCount = 0;
         for (let y = 0; y + best.h <= now.h; y += 8) {
             for (let x = 0; x + best.w <= now.w; x += 8) {
                 if (Math.abs(x - best.x) < best.w && Math.abs(y - best.y) < best.h) continue;
+                rivalCount++;
                 const n = ncc(tplF, znorm(patch(now, { x: x, y: y, w: best.w, h: best.h }, 'e', 32, 24)));
                 if (n > rival) rival = n;
             }
         }
-        const margin = best.ncc - rival;
+        const margin = rivalCount >= 20 ? best.ncc - rival : 0;
+
+        // المنطقة لازم تاخد نفس نسبة الكادر تقريباً في الصورتين، وإلا يعني مقياس غلط
+        const fracBase = (ROI.r - ROI.l) * baseBox.w / base.w;
+        const fracNow = (ROI.r - ROI.l) * best.sc * baseBox.w / now.w;
+        const fracRatio = fracNow / fracBase;
+        const frameOk = fracRatio >= 0.6 && fracRatio <= 1.7;
         return {
-            ok: best.ncc >= NCC_MIN && margin >= MARGIN_MIN,
-            reason: margin < MARGIN_MIN ? 'ambiguous' : (best.ncc < NCC_MIN ? 'weak' : 'ok'),
+            ok: best.ncc >= NCC_MIN && margin >= MARGIN_MIN && frameOk,
+            reason: !frameOk ? 'framing' : (margin < MARGIN_MIN ? 'ambiguous' : (best.ncc < NCC_MIN ? 'weak' : 'ok')),
+            fracRatio: Number(fracRatio.toFixed(2)),
             ncc: Number(best.ncc.toFixed(3)),
             margin: Number(margin.toFixed(3)),
             scale: Number(best.sc.toFixed(3)),
@@ -440,7 +450,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             return {
                 ok: false,
                 reason: found.reason,
-                text: found.reason === 'ambiguous' ? TEXT.twoNumbers : TEXT.noNumber,
+                text: found.reason === 'ambiguous' ? TEXT.twoNumbers : (found.reason === 'framing' ? TEXT.framing : TEXT.noNumber),
                 ncc: found.ncc,
                 margin: found.margin
             };
