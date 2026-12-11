@@ -1629,6 +1629,12 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             bar.appendChild(range);
             bar.appendChild(shoot);
             bar.appendChild(close);
+            var flash = document.createElement('div');
+            flash.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .12s';
+            stage.appendChild(flash);
+            var readyRing = document.createElement('div');
+            readyRing.style.cssText = 'position:absolute;inset:0;border:4px solid rgba(20,160,100,0);border-radius:14px;pointer-events:none;transition:border-color .15s';
+            stage.appendChild(readyRing);
             wrap.appendChild(stage);
             wrap.appendChild(bar);
             document.body.appendChild(wrap);
@@ -1637,6 +1643,13 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             var guide = null;
             var frame = document.createElement('canvas');
             var frameCtx = null;
+            var steady = 0;
+            var fired = false;
+            var gaveUp = false;
+            var startedAt = Date.now();
+            var prevPix = null;
+            var NEED = 4;
+            var LIMIT_MS = 15000;
             function makeGuide() {
                 if (guide) return;
                 try {
@@ -1655,22 +1668,78 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             } else {
                 ghostImg.onload = makeGuide;
             }
+            function motionNow() {
+                try {
+                    var d = frameCtx.getImageData(0, 0, frame.width, frame.height).data;
+                    var n = frame.width * frame.height;
+                    var cur = new Uint8Array(n);
+                    for (var i = 0, p = 0; i < n; i++, p += 4) cur[i] = (d[p] + d[p + 1] + d[p + 2]) / 3;
+                    var diff = 0;
+                    if (prevPix) {
+                        for (var k = 0; k < n; k += 3) diff += Math.abs(cur[k] - prevPix[k]);
+                        diff = diff / (n / 3);
+                    } else {
+                        diff = 999;
+                    }
+                    prevPix = cur;
+                    return diff;
+                } catch (e) { return 999; }
+            }
+
             function tick() {
                 if (!guide) makeGuide();
                 if (!guide || !stream || !video.videoWidth) return;
                 try {
                     frameCtx.drawImage(video, 0, 0, frame.width, frame.height);
                     var out = guide.analyse(frame);
-                    guideLine.textContent = out.text;
-                    guideLine.style.background = out.ready ? 'rgba(20,120,80,0.92)' : 'rgba(0,0,0,0.62)';
+                    var move = motionNow();
+                    if (out.ready && move < 6) steady++; else steady = 0;
+                    if (fired || gaveUp) return;
+                    if (steady >= NEED) {
+                        fired = true;
+                        guideLine.textContent = 'تمام — بيصوّر';
+                        guideLine.style.background = 'rgba(20,140,90,0.96)';
+                        readyRing.style.borderColor = 'rgba(20,200,120,0.95)';
+                        capture();
+                        return;
+                    }
+                    if (steady > 0) {
+                        guideLine.textContent = 'ثابت… (' + steady + '/' + NEED + ')';
+                        guideLine.style.background = 'rgba(20,120,80,0.92)';
+                        readyRing.style.borderColor = 'rgba(20,160,100,0.75)';
+                    } else {
+                        guideLine.textContent = out.text;
+                        guideLine.style.background = out.ready ? 'rgba(20,120,80,0.92)' : 'rgba(0,0,0,0.62)';
+                        readyRing.style.borderColor = 'rgba(20,160,100,0)';
+                    }
+                    if (!gaveUp && Date.now() - startedAt > LIMIT_MS) {
+                        gaveUp = true;
+                        guideLine.textContent = 'مش لاقي الزاوية — تقدر تصور بإيدك';
+                        guideLine.style.background = 'rgba(0,0,0,0.7)';
+                        readyRing.style.borderColor = 'rgba(20,160,100,0)';
+                    }
                 } catch (e) { }
+            }
+
+            function capture() {
+                if (!stream || !video.videoWidth) { done(); $('cameraInput').click(); return; }
+                flash.style.opacity = '0.85';
+                setTimeout(function () { flash.style.opacity = '0'; }, 170);
+                var c = document.createElement('canvas');
+                c.width = video.videoWidth;
+                c.height = video.videoHeight;
+                c.getContext('2d').drawImage(video, 0, 0);
+                c.toBlob(function (blob) {
+                    done();
+                    handleShot(new File([blob], 'shot.jpg', { type: 'image/jpeg' }));
+                }, 'image/jpeg', 0.92);
             }
             if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                 navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
                     .then(function (s) {
                         stream = s;
                         video.srcObject = s;
-                        if (guide) timer = setInterval(tick, 800);
+                        if (guide) timer = setInterval(tick, 250);
                         return video.play().catch(function () {});
                     })
                     .catch(function () {
@@ -1687,17 +1756,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                 wrap.remove();
             }
             close.onclick = done;
-            shoot.onclick = function () {
-                if (!stream || !video.videoWidth) { done(); $('cameraInput').click(); return; }
-                var c = document.createElement('canvas');
-                c.width = video.videoWidth;
-                c.height = video.videoHeight;
-                c.getContext('2d').drawImage(video, 0, 0);
-                c.toBlob(function (blob) {
-                    done();
-                    handleShot(new File([blob], 'shot.jpg', { type: 'image/jpeg' }));
-                }, 'image/jpeg', 0.92);
-            };
+            shoot.onclick = function () { capture(); };
         });
     }
 
