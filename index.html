@@ -336,7 +336,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
         const fracBase = (ROI.r - ROI.l) * baseBox.w / base.w;
         const fracNow = (ROI.r - ROI.l) * best.sc * baseBox.w / now.w;
         const fracRatio = fracNow / fracBase;
-        const frameOk = fracRatio >= 0.6 && fracRatio <= 1.7;
+        const frameOk = fracRatio >= 0.75 && fracRatio <= 1.25;
         return {
             ok: best.ncc >= NCC_MIN && margin >= MARGIN_MIN && frameOk,
             reason: !frameOk ? 'framing' : (margin < MARGIN_MIN ? 'ambiguous' : (best.ncc < NCC_MIN ? 'weak' : 'ok')),
@@ -450,7 +450,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             return {
                 ok: false,
                 reason: found.reason,
-                text: found.reason === 'ambiguous' ? TEXT.twoNumbers : (found.reason === 'framing' ? TEXT.framing : TEXT.noNumber),
+                text: found.reason === 'framing' ? TEXT.framing : TEXT.noNumber,
                 ncc: found.ncc,
                 margin: found.margin
             };
