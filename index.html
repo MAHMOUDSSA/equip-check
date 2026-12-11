@@ -2101,38 +2101,52 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                 if (!b.why) return;
                 grid[Math.floor(b.by / 8)][Math.floor(b.bx / 8)] = 1;
             });
+            // نوسّع المربعات المتغيّرة مربع واحد، عشان المربعات المتجاورة تتجمع في منطقة واحدة
+            var dil = [];
+            for (var dj = 0; dj < rows; dj++) {
+                var drow = [];
+                for (var di = 0; di < cols; di++) {
+                    var any = 0;
+                    for (var ny = Math.max(0, dj - 1); ny <= Math.min(rows - 1, dj + 1); ny++) {
+                        for (var nx = Math.max(0, di - 1); nx <= Math.min(cols - 1, di + 1); nx++) {
+                            if (grid[ny][nx]) any = 1;
+                        }
+                    }
+                    drow.push(any);
+                }
+                dil.push(drow);
+            }
             var seen = {};
             var regions = [];
-            function flood(si, sj) {
-                var stack = [[si, sj]];
-                var minI = si, maxI = si, minJ = sj, maxJ = sj, n = 0;
-                seen[si + ',' + sj] = 1;
-                while (stack.length) {
-                    var c = stack.pop();
-                    var ci = c[0], cj = c[1];
-                    n++;
-                    if (ci < minI) minI = ci;
-                    if (ci > maxI) maxI = ci;
-                    if (cj < minJ) minJ = cj;
-                    if (cj > maxJ) maxJ = cj;
-                    [[ci - 1, cj], [ci + 1, cj], [ci, cj - 1], [ci, cj + 1]].forEach(function (p) {
-                        var a = p[0], b = p[1];
-                        if (a < 0 || b < 0 || a >= cols || b >= rows) return;
-                        if (grid[b][a] && !seen[a + ',' + b]) { seen[a + ',' + b] = 1; stack.push([a, b]); }
-                    });
-                }
-                return { minI: minI, maxI: maxI, minJ: minJ, maxJ: maxJ, n: n };
-            }
-            for (var rj = 0; rj < rows; rj++) {
-                for (var ri = 0; ri < cols; ri++) {
-                    if (!grid[rj][ri] || seen[ri + ',' + rj]) continue;
-                    var cl = flood(ri, rj);
+            for (var sj = 0; sj < rows; sj++) {
+                for (var si = 0; si < cols; si++) {
+                    if (!dil[sj][si] || seen[si + ',' + sj]) continue;
+                    var stack = [[si, sj]];
+                    seen[si + ',' + sj] = 1;
+                    var minI = si, maxI = si, minJ = sj, maxJ = sj, n = 0;
+                    while (stack.length) {
+                        var c = stack.pop();
+                        var ci = c[0], cj = c[1];
+                        if (grid[cj][ci]) {
+                            n++;
+                            if (ci < minI) minI = ci;
+                            if (ci > maxI) maxI = ci;
+                            if (cj < minJ) minJ = cj;
+                            if (cj > maxJ) maxJ = cj;
+                        }
+                        [[ci - 1, cj], [ci + 1, cj], [ci, cj - 1], [ci, cj + 1]].forEach(function (pt) {
+                            var a = pt[0], b = pt[1];
+                            if (a < 0 || b < 0 || a >= cols || b >= rows) return;
+                            if (dil[b][a] && !seen[a + ',' + b]) { seen[a + ',' + b] = 1; stack.push([a, b]); }
+                        });
+                    }
+                    if (!n) continue;
                     regions.push({
-                        x: Math.round(r.roi.x + (cl.minI / cols) * r.roi.w),
-                        y: Math.round(r.roi.y + (cl.minJ / rows) * r.roi.h),
-                        w: Math.round(((cl.maxI - cl.minI + 1) / cols) * r.roi.w),
-                        h: Math.round(((cl.maxJ - cl.minJ + 1) / rows) * r.roi.h),
-                        share: Math.round(100 * cl.n / (cols * rows))
+                        x: Math.round(r.roi.x + (minI / cols) * r.roi.w),
+                        y: Math.round(r.roi.y + (minJ / rows) * r.roi.h),
+                        w: Math.round(((maxI - minI + 1) / cols) * r.roi.w),
+                        h: Math.round(((maxJ - minJ + 1) / rows) * r.roi.h),
+                        share: Math.round(100 * n / (cols * rows))
                     });
                 }
             }
