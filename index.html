@@ -1933,7 +1933,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             card.appendChild(note);
             area.appendChild(card);
             area.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            img.onclick = function (ev) {
+            img.addEventListener('click', function (ev) {
                 var rect = img.getBoundingClientRect();
                 var W = img.naturalWidth, H = img.naturalHeight;
                 var fx = (ev.clientX - rect.left) / rect.width;
@@ -1943,11 +1943,10 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                 var x = Math.max(0, Math.min(W - w, Math.round(fx * W - w / 2)));
                 var y = Math.max(0, Math.min(H - h, Math.round(fy * H - h / 2)));
                 var box = { x: x, y: y, w: w, h: h };
-                img.onclick = null;
                 Store.setNumberBox(meta.type, meta.number, meta.side, box).then(function () {
                     resolve(box);
-                });
-            };
+                }).catch(function () { resolve(box); });
+            });
         });
     }
 
@@ -2097,7 +2096,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                     h: shot.h
                 });
             }).then(function (meta) {
-                state.cache[keyOf(state.type, state.number, state.side)] = { meta: meta, dataUrl: null };
+                state.cache[keyOf(state.type, state.number, state.side)] = { meta: meta, dataUrl: dataUrl };
                 return refresh();
             }).then(function () {
                 setSync('');
