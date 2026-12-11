@@ -2143,7 +2143,11 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                 width: W,
                 height: H,
                 verdictText: text,
-                shift: { dx: 0, dy: 0 },
+                shift: (function () {
+                    var unitPx = (r.scale || 1) * box.w;
+                    var off = r.offset || { x: 0, y: 0 };
+                    return { dx: Math.round(off.x * unitPx / 100), dy: Math.round(off.y * unitPx / 100) };
+                })(),
                 anchorNcc: r.ncc,
                 anchorMargin: r.margin,
                 anchorScale: r.scale
