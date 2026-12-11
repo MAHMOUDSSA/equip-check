@@ -159,127 +159,113 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
 (function () {
     'use strict';
 
-    // العتبات: لو الرقم مش واضح منرفضش نقارن، مش بنقارن الإطار كله
-    const NCC_MIN = 0.40;
-    const MARGIN_MIN = 0.05;
+    // ── البحث عن الرقم: قالب واسع حوالين الرقم اللي المستخدم حدده، مقيّد بمكانه المتوقع ──
+    const CTX_K = 1.8;          // عرض القالب = ١.٨ × عرض الرقم
+    const PRIOR_W = 0.15;       // وزن عقوبة البُعد عن المكان المتوقع
+    const SEARCH_MAX = 480;     // أقصى عرض لخريطة البحث السريع
+    const NCC_MIN = 0.30;
+    const MARGIN_MIN = 0.10;
 
-    // المنطقة اللي بنقارنها، بوحدات عرض الرقم، من الركن الشمال فوق بتاع الرقم
-    const ROI = { l: -0.7, t: 0.6, r: 4.2, b: 3.2 };
-    const GW = 96;
-    const GH = 64;
-    const BW = 8;
-    const BH = 8;
-    const SCALE_SEARCH = [0.88, 0.92, 0.96, 1.0, 1.04, 1.08, 1.12];
+    function ctxBox(box, w, h) {
+        const cw = Math.min(w, box.w * CTX_K);
+        const ch = Math.min(h, cw * 0.75);
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        return {
+            x: Math.max(0, Math.min(w - cw, cx - cw / 2)),
+            y: Math.max(0, Math.min(h - ch, cy - ch / 2)),
+            w: cw,
+            h: ch
+        };
+    }
 
-    const TEXT = {
-        noNumber: 'غير مطابق: رقم المعدة في الصورة مش زي الأساس، أو الرقم مش واضح. اتأكد إنك بتصور نفس المعدة وصوّر أقرب شوية.',
-        twoNumbers: 'في أكتر من رقم في الصورة. صوّر المعدة لوحدها.',
-        clean: 'مفيش تغيير'
-    };
-
-    function grayOf(img) {
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
-        const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
-        const x = c.getContext('2d', { willReadFrequently: true });
-        x.drawImage(img, 0, 0);
-        const d = x.getImageData(0, 0, w, h).data;
-        const g = new Float32Array(w * h);
-        for (let i = 0, p = 0; i < g.length; i++, p += 4) {
-            g[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
-        }
+    function decimate(src, f) {
+        const w = Math.floor(src.w / f);
+        const h = Math.floor(src.h / f);
         const e = new Float32Array(w * h);
-        for (let y = 1; y < h - 1; y++) {
-            for (let xx = 1; xx < w - 1; xx++) {
-                const i = y * w + xx;
-                e[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + w] - g[i - w]);
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                let m = 0;
+                for (let j = 0; j < f; j++) {
+                    const row = (y * f + j) * src.w + x * f;
+                    for (let i = 0; i < f; i++) {
+                        const v = src.e[row + i];
+                        if (v > m) m = v;
+                    }
+                }
+                e[y * w + x] = m;
             }
         }
-        return { g: g, e: e, w: w, h: h };
+        return { e: e, w: w, h: h };
     }
 
-    function patch(src, box, key, gw, gh) {
-        const out = new Float32Array(gw * gh);
-        for (let j = 0; j < gh; j++) {
-            const sy = Math.min(src.h - 1, Math.max(0, Math.round(box.y + (j + 0.5) * box.h / gh)));
-            for (let i = 0; i < gw; i++) {
-                const sx = Math.min(src.w - 1, Math.max(0, Math.round(box.x + (i + 0.5) * box.w / gw)));
-                out[j * gw + i] = src[key][sy * src.w + sx];
-            }
-        }
-        return out;
-    }
-
-    function znorm(v) {
-        let m = 0;
-        for (let k = 0; k < v.length; k++) m += v[k];
-        m /= v.length;
-        let s = 0;
-        for (let k = 0; k < v.length; k++) { v[k] -= m; s += v[k] * v[k]; }
-        s = Math.sqrt(s) || 1;
-        for (let k = 0; k < v.length; k++) v[k] /= s;
-        return v;
-    }
-
-    function ncc(p, q) {
-        let d = 0;
-        for (let k = 0; k < p.length; k++) d += p[k] * q[k];
-        return d;
-    }
-
-    // بيدوّر على الرقم في الصورة التانية بنفس شكل القصاصة اللي في الأساس
     function findNumber(base, baseBox, now) {
-        const tplC = znorm(patch(base, baseBox, 'e', 16, 12));
-        let coarse = { ncc: -2 };
-        for (let sc = 0.35; sc <= 1.65; sc += 0.1) {
-            const ww = Math.round(baseBox.w * sc);
-            const wh = Math.round(baseBox.h * sc);
-            if (ww < 12 || wh < 8 || ww > now.w || wh > now.h) continue;
-            for (let y = 0; y + wh <= now.h; y += 4) {
-                for (let x = 0; x + ww <= now.w; x += 4) {
-                    const s = ncc(tplC, znorm(patch(now, { x: x, y: y, w: ww, h: wh }, 'e', 16, 12)));
-                    if (s > coarse.ncc) coarse = { ncc: s, x: x, y: y, w: ww, h: wh, sc: sc };
-                }
-            }
-        }
-        if (coarse.ncc < -1) return { ok: false, reason: 'notfound', ncc: 0, margin: 0 };
+        const cb = ctxBox(baseBox, base.w, base.h);
+        const fx = (baseBox.x + baseBox.w / 2) / base.w;
+        const fy = (baseBox.y + baseBox.h / 2) / base.h;
 
-        const tplF = znorm(patch(base, baseBox, 'e', 32, 24));
-        let best = { ncc: -2 };
-        for (let sc = coarse.sc - 0.08; sc <= coarse.sc + 0.08; sc += 0.01) {
-            const ww = Math.round(baseBox.w * sc);
-            const wh = Math.round(baseBox.h * sc);
-            if (ww < 12 || wh < 8 || ww > now.w || wh > now.h) continue;
-            for (let y = Math.max(0, coarse.y - 5); y <= Math.min(now.h - wh, coarse.y + 5); y++) {
-                for (let x = Math.max(0, coarse.x - 5); x <= Math.min(now.w - ww, coarse.x + 5); x++) {
-                    const s = ncc(tplF, znorm(patch(now, { x: x, y: y, w: ww, h: wh }, 'e', 32, 24)));
-                    if (s > best.ncc) best = { ncc: s, x: x, y: y, w: ww, h: wh, sc: sc };
+        const f = Math.max(1, Math.ceil(Math.max(now.w, now.h) / SEARCH_MAX));
+        const small = f > 1 ? decimate(now, f) : { e: now.e, w: now.w, h: now.h };
+
+        const tplC = znorm(patch(base, cb, 'e', 16, 12));
+        let coarse = { score: -2, ncc: -2 };
+        for (let sc = 0.35; sc <= 1.66; sc += 0.07) {
+            const ww = Math.round(cb.w * sc / f);
+            const wh = Math.round(cb.h * sc / f);
+            if (ww < 14 || wh < 10 || ww > small.w || wh > small.h) continue;
+            for (let y = 0; y + wh <= small.h; y += 3) {
+                for (let x = 0; x + ww <= small.w; x += 3) {
+                    const n = ncc(tplC, znorm(patch(small, { x: x, y: y, w: ww, h: wh }, 'e', 16, 12)));
+                    const dxn = (x + ww / 2) / small.w - fx;
+                    const dyn = (y + wh / 2) / small.h - fy;
+                    const score = n - PRIOR_W * Math.sqrt(dxn * dxn + dyn * dyn);
+                    if (score > coarse.score) coarse = { score: score, ncc: n, x: x, y: y, w: ww, h: wh, sc: sc };
                 }
             }
         }
-        // أقرب مكان تاني بعيد عن الأول، عشان نعرف الفرق
-        let rival = -2;
-        for (let sc = coarse.sc - 0.08; sc <= coarse.sc + 0.08; sc += 0.04) {
-            const ww = Math.round(baseBox.w * sc);
-            const wh = Math.round(baseBox.h * sc);
-            if (ww < 12 || wh < 8 || ww > now.w || wh > now.h) continue;
-            for (let y = 0; y + wh <= now.h; y += 6) {
-                for (let x = 0; x + ww <= now.w; x += 6) {
-                    if (Math.abs(x - best.x) < ww && Math.abs(y - best.y) < wh) continue;
-                    const s = ncc(tplF, znorm(patch(now, { x: x, y: y, w: ww, h: wh }, 'e', 32, 24)));
-                    if (s > rival) rival = s;
+        if (coarse.score < -1) return { ok: false, reason: 'weak', ncc: 0, margin: 0 };
+
+        const tplF = znorm(patch(base, cb, 'e', 32, 24));
+        const cx0 = coarse.x * f;
+        const cy0 = coarse.y * f;
+        let best = { score: -2 };
+        for (let sc = coarse.sc - 0.07; sc <= coarse.sc + 0.071; sc += 0.01) {
+            const ww = Math.round(cb.w * sc);
+            const wh = Math.round(cb.h * sc);
+            if (ww < 20 || wh < 14 || ww > now.w || wh > now.h) continue;
+            const xa = Math.max(0, cx0 - 6);
+            const xb = Math.min(now.w - ww, cx0 + 6);
+            const ya = Math.max(0, cy0 - 6);
+            const yb = Math.min(now.h - wh, cy0 + 6);
+            for (let y = ya; y <= yb; y++) {
+                for (let x = xa; x <= xb; x++) {
+                    const n = ncc(tplF, znorm(patch(now, { x: x, y: y, w: ww, h: wh }, 'e', 32, 24)));
+                    const dxn = (x + ww / 2) / now.w - fx;
+                    const dyn = (y + wh / 2) / now.h - fy;
+                    const score = n - PRIOR_W * Math.sqrt(dxn * dxn + dyn * dyn);
+                    if (score > best.score) best = { score: score, ncc: n, x: x, y: y, w: ww, h: wh, sc: sc };
                 }
+            }
+        }
+        if (best.score < -1) return { ok: false, reason: 'weak', ncc: 0, margin: 0 };
+
+        // أفضل مكان تاني بعيد عن الأول، عشان نعرف الفرق
+        let rival = -2;
+        for (let y = 0; y + best.h <= now.h; y += 8) {
+            for (let x = 0; x + best.w <= now.w; x += 8) {
+                if (Math.abs(x - best.x) < best.w && Math.abs(y - best.y) < best.h) continue;
+                const n = ncc(tplF, znorm(patch(now, { x: x, y: y, w: best.w, h: best.h }, 'e', 32, 24)));
+                if (n > rival) rival = n;
             }
         }
         const margin = best.ncc - rival;
         return {
             ok: best.ncc >= NCC_MIN && margin >= MARGIN_MIN,
-            reason: best.ncc < NCC_MIN ? 'weak' : (margin < MARGIN_MIN ? 'ambiguous' : 'ok'),
+            reason: margin < MARGIN_MIN ? 'ambiguous' : (best.ncc < NCC_MIN ? 'weak' : 'ok'),
             ncc: Number(best.ncc.toFixed(3)),
             margin: Number(margin.toFixed(3)),
-            scale: Number(best.sc.toFixed(2)),
+            scale: Number(best.sc.toFixed(3)),
+            box: { x: best.x, y: best.y, w: best.w, h: best.h },
             centerX: best.x + best.w / 2,
             centerY: best.y + best.h / 2,
             unit: best.sc * baseBox.w
