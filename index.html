@@ -172,9 +172,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
     const ROI = { l: -0.7, t: 0.6, r: 4.2, b: 3.2 };
     const GW = 96;
     const GH = 64;
-    const BW = 8;
-    const BH = 8;
-    const SCALE_SEARCH = [0.90, 0.92, 0.94, 0.96, 0.98, 1.0, 1.02, 1.04, 1.06, 1.08, 1.10];
+    const B = 16;
 
     const TEXT = {
         noNumber: 'غير مطابق: رقم المعدة في الصورة مش زي الأساس، أو الرقم مش واضح. اتأكد إنك بتصور نفس المعدة وصوّر أقرب شوية.',
@@ -352,11 +350,12 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
         };
     }
 
-    function roiEdge(img, centerX, centerY, unit) {
+    // ── مقارنة المنطقة بعد تسجيلها: ندوّر على أفضل مقياس وإزاحة للقصاصة نفسها، وبعدها نحسب ──
+    function roiGrid(img, cx, cy, unit) {
         const w = (ROI.r - ROI.l) * unit;
         const h = (ROI.b - ROI.t) * unit;
-        const x0 = centerX + ((ROI.l + ROI.r) / 2) * unit - w / 2;
-        const y0 = centerY + ((ROI.t + ROI.b) / 2) * unit - h / 2;
+        const x0 = cx + ((ROI.l + ROI.r) / 2) * unit - w / 2;
+        const y0 = cy + ((ROI.t + ROI.b) / 2) * unit - h / 2;
         const c = document.createElement('canvas');
         c.width = GW;
         c.height = GH;
@@ -379,67 +378,90 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
         return { e: e, box: { x: Math.round(x0), y: Math.round(y0), w: Math.round(w), h: Math.round(h) } };
     }
 
-    function blockStats(e, bx, by, ox, oy) {
-        const v = [];
-        for (let j = 0; j < BH; j++) {
-            for (let i = 0; i < BW; i++) {
+    function blockOf(e, bx, by, ox, oy) {
+        const v = new Float32Array(B * B);
+        let k = 0;
+        for (let j = 0; j < B; j++) {
+            for (let i = 0; i < B; i++) {
                 const x = bx + i + ox;
                 const y = by + j + oy;
-                v.push((x < 0 || y < 0 || x >= GW || y >= GH) ? 0 : e[y * GW + x]);
+                v[k++] = (x < 0 || y < 0 || x >= GW || y >= GH) ? 0 : e[y * GW + x];
             }
         }
         let m = 0;
-        for (let k = 0; k < v.length; k++) m += v[k];
+        for (let n = 0; n < v.length; n++) m += v[n];
         m /= v.length;
         let s = 0;
-        for (let k = 0; k < v.length; k++) { v[k] -= m; s += v[k] * v[k]; }
+        for (let n = 0; n < v.length; n++) { v[n] -= m; s += v[n] * v[n]; }
         s = Math.sqrt(s / v.length);
         const z = new Float32Array(v.length);
-        for (let k = 0; k < v.length; k++) z[k] = s > 1e-6 ? v[k] / s : 0;
+        for (let n = 0; n < v.length; n++) z[n] = s > 1e-6 ? v[n] / s : 0;
         return { m: m, s: s, z: z };
     }
 
-    function compareOnce(baseImg, baseAnchor, nowImg, nowAnchor, unitMul) {
-        const ra = roiEdge(baseImg, baseAnchor.centerX, baseAnchor.centerY, baseAnchor.unit);
-        const rb = roiEdge(nowImg, nowAnchor.centerX, nowAnchor.centerY, nowAnchor.unit * unitMul);
+    function scorePair(ea, eb, search) {
         const blocks = [];
         const map = [];
-        for (let by = 0; by + BH <= GH; by += BH) {
+        let changed = 0;
+        let total = 0;
+        for (let by = 0; by + B <= GH; by += B) {
             let row = '';
-            for (let bx = 0; bx + BW <= GW; bx += BW) {
-                const A = blockStats(ra.e, bx, by, 0, 0);
+            for (let bx = 0; bx + B <= GW; bx += B) {
+                const A = blockOf(ea, bx, by, 0, 0);
                 let bestC = -2;
                 let bestM = 0;
-                for (let oy = -1; oy <= 1; oy++) {
-                    for (let ox = -1; ox <= 1; ox++) {
-                        const B = blockStats(rb.e, bx, by, ox, oy);
-                        if (A.s < 1 || B.s < 1) continue;
+                for (let oy = -search; oy <= search; oy++) {
+                    for (let ox = -search; ox <= search; ox++) {
+                        const Bs = blockOf(eb, bx, by, ox, oy);
+                        if (A.s < 1e-6 || Bs.s < 1e-6) continue;
                         let c = 0;
-                        for (let k = 0; k < A.z.length; k++) c += A.z[k] * B.z[k];
+                        for (let n = 0; n < A.z.length; n++) c += A.z[n] * Bs.z[n];
                         c /= A.z.length;
-                        if (c > bestC) { bestC = c; bestM = B.m; }
+                        if (c > bestC) { bestC = c; bestM = Bs.m; }
                     }
                 }
-                const eA = A.m;
-                const eB = bestM;
                 let why = '';
-                if (eA > 6 && eB < eA * 0.35) why = 'lost';
-                else if (eB > 6 && eA < eB * 0.35) why = 'gained';
-                else if (eA > 6 && eB > 6 && bestC < 0.5) why = 'shaped';
+                if (A.m > 6 && bestM < A.m * 0.35) why = 'lost';
+                else if (bestM > 6 && A.m < bestM * 0.35) why = 'gained';
+                else if (A.m > 6 && bestM > 6 && bestC < 0.5) why = 'shaped';
                 blocks.push({ bx: bx, by: by, why: why });
                 row += why ? (why === 'lost' ? 'L' : why === 'gained' ? 'G' : 'X') : '.';
+                total++;
+                if (why) changed++;
             }
             map.push(row);
         }
-        const changed = blocks.filter(function (b) { return b.why; });
-        return {
-            pct: blocks.length ? 100 * changed.length / blocks.length : 0,
-            changed: changed.length,
-            total: blocks.length,
-            blocks: blocks,
-            map: map,
-            roi: rb.box
-        };
+        return { pct: total ? 100 * changed / total : 0, changed: changed, total: total, blocks: blocks, map: map };
+    }
+
+    // يسجّل القصاصة نفسها: مقياس وإزاحة، وبعدين يقيس
+    function compareRegistered(baseImg, baseAnchor, nowImg, nowAnchor) {
+        const ra = roiGrid(baseImg, baseAnchor.centerX, baseAnchor.centerY, baseAnchor.unit);
+        let best = null;
+        const coarse = [0.94, 1.0, 1.06];
+        const steps = [-4, -2, 0, 2, 4];
+        coarse.forEach(function (sm) {
+            steps.forEach(function (ox) {
+                steps.forEach(function (oy) {
+                    const rb = roiGrid(nowImg, nowAnchor.centerX + ox * nowAnchor.unit / 100, nowAnchor.centerY + oy * nowAnchor.unit / 100, nowAnchor.unit * sm);
+                    const s = scorePair(ra.e, rb.e, 2);
+                    if (!best || s.pct < best.pct) { best = s; best.sm = sm; best.ox = ox; best.oy = oy; best.roi = rb.box; }
+                });
+            });
+        });
+        const fine = [best.sm - 0.02, best.sm, best.sm + 0.02];
+        const fsteps = [best.ox - 1, best.ox, best.ox + 1];
+        fine.forEach(function (sm) {
+            fsteps.forEach(function (ox) {
+                fsteps.forEach(function (oy) {
+                    if (sm < 0.9 || sm > 1.1) return;
+                    const rb = roiGrid(nowImg, nowAnchor.centerX + ox * nowAnchor.unit / 100, nowAnchor.centerY + oy * nowAnchor.unit / 100, nowAnchor.unit * sm);
+                    const s = scorePair(ra.e, rb.e, 2);
+                    if (s.pct < best.pct) { best = s; best.sm = sm; best.ox = ox; best.oy = oy; best.roi = rb.box; }
+                });
+            });
+        });
+        return best;
     }
 
     function compare(baseImg, baseBox, nowImg) {
@@ -460,12 +482,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             centerY: baseBox.y + baseBox.h / 2,
             unit: baseBox.w
         };
-        let best = null;
-        SCALE_SEARCH.forEach(function (m) {
-            const r = compareOnce(baseImg, baseAnchor, nowImg, found, m);
-            r.scaleUsed = m;
-            if (!best || r.pct < best.pct) best = r;
-        });
+        const best = compareRegistered(baseImg, baseAnchor, nowImg, found);
         return {
             ok: true,
             pct: Number(best.pct.toFixed(1)),
@@ -477,7 +494,8 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             ncc: found.ncc,
             margin: found.margin,
             scale: found.scale,
-            scaleUsed: best.scaleUsed,
+            scaleUsed: Number(best.sm.toFixed(2)),
+            offset: { x: best.ox, y: best.oy },
             text: best.pct < 5 ? TEXT.clean : ''
         };
     }
