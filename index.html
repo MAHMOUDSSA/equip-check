@@ -2086,7 +2086,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             var r = window.Anchor.compare(base, box, now);
             var W = now.naturalWidth, H = now.naturalHeight;
             if (!r.ok) {
-                return { ok: false, problem: r.text, changedPct: 0, regions: [], width: W, height: H, anchorNcc: r.ncc, anchorMargin: r.margin };
+                return { ok: false, problem: r.text, changedPct: 0, regions: [], width: W, height: H, shift: { dx: 0, dy: 0 }, anchorNcc: r.ncc, anchorMargin: r.margin };
             }
             var cols = 12, rows = 8;
             var grid = [];
@@ -2143,6 +2143,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                 width: W,
                 height: H,
                 verdictText: text,
+                shift: { dx: 0, dy: 0 },
                 anchorNcc: r.ncc,
                 anchorMargin: r.margin,
                 anchorScale: r.scale
