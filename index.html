@@ -155,6 +155,279 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
 <div id="toast" class="toast" hidden></div>
 
 <script>
+/* مقارنة معتمدة على رقم المعدة: نلاقي الرقم في الصورتين، نقارن المنطقة اللي حواليه بس */
+(function () {
+    'use strict';
+
+    // العتبات: لو الرقم مش واضح منرفضش نقارن، مش بنقارن الإطار كله
+    const NCC_MIN = 0.50;
+    const MARGIN_MIN = 0.10;
+
+    // المنطقة اللي بنقارنها، بوحدات عرض الرقم، من الركن الشمال فوق بتاع الرقم
+    const ROI = { l: -0.7, t: 0.6, r: 4.2, b: 3.2 };
+    const GW = 96;
+    const GH = 64;
+    const BW = 8;
+    const BH = 8;
+    const SCALE_SEARCH = [0.88, 0.92, 0.96, 1.0, 1.04, 1.08, 1.12];
+
+    const TEXT = {
+        noNumber: 'مش قادر ألاقي الرقم في صورة الرجوع — صوّر أقرب شوية وخلي الرقم واضح.',
+        twoNumbers: 'في أكتر من رقم في الصورة. صوّر المعدة لوحدها.',
+        clean: 'مفيش تغيير'
+    };
+
+    function grayOf(img) {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(img, 0, 0);
+        const d = x.getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < g.length; i++, p += 4) {
+            g[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+        }
+        const e = new Float32Array(w * h);
+        for (let y = 1; y < h - 1; y++) {
+            for (let xx = 1; xx < w - 1; xx++) {
+                const i = y * w + xx;
+                e[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + w] - g[i - w]);
+            }
+        }
+        return { g: g, e: e, w: w, h: h };
+    }
+
+    function patch(src, box, key, gw, gh) {
+        const out = new Float32Array(gw * gh);
+        for (let j = 0; j < gh; j++) {
+            const sy = Math.min(src.h - 1, Math.max(0, Math.round(box.y + (j + 0.5) * box.h / gh)));
+            for (let i = 0; i < gw; i++) {
+                const sx = Math.min(src.w - 1, Math.max(0, Math.round(box.x + (i + 0.5) * box.w / gw)));
+                out[j * gw + i] = src[key][sy * src.w + sx];
+            }
+        }
+        return out;
+    }
+
+    function znorm(v) {
+        let m = 0;
+        for (let k = 0; k < v.length; k++) m += v[k];
+        m /= v.length;
+        let s = 0;
+        for (let k = 0; k < v.length; k++) { v[k] -= m; s += v[k] * v[k]; }
+        s = Math.sqrt(s) || 1;
+        for (let k = 0; k < v.length; k++) v[k] /= s;
+        return v;
+    }
+
+    function ncc(p, q) {
+        let d = 0;
+        for (let k = 0; k < p.length; k++) d += p[k] * q[k];
+        return d;
+    }
+
+    // بيدوّر على الرقم في الصورة التانية بنفس شكل القصاصة اللي في الأساس
+    function findNumber(base, baseBox, now) {
+        const tplC = znorm(patch(base, baseBox, 'e', 16, 12));
+        let coarse = { ncc: -2 };
+        for (let sc = 0.35; sc <= 1.65; sc += 0.1) {
+            const ww = Math.round(baseBox.w * sc);
+            const wh = Math.round(baseBox.h * sc);
+            if (ww < 12 || wh < 8 || ww > now.w || wh > now.h) continue;
+            for (let y = 0; y + wh <= now.h; y += 4) {
+                for (let x = 0; x + ww <= now.w; x += 4) {
+                    const s = ncc(tplC, znorm(patch(now, { x: x, y: y, w: ww, h: wh }, 'e', 16, 12)));
+                    if (s > coarse.ncc) coarse = { ncc: s, x: x, y: y, w: ww, h: wh, sc: sc };
+                }
+            }
+        }
+        if (coarse.ncc < -1) return { ok: false, reason: 'notfound', ncc: 0, margin: 0 };
+
+        const tplF = znorm(patch(base, baseBox, 'e', 32, 24));
+        let best = { ncc: -2 };
+        for (let sc = coarse.sc - 0.08; sc <= coarse.sc + 0.08; sc += 0.01) {
+            const ww = Math.round(baseBox.w * sc);
+            const wh = Math.round(baseBox.h * sc);
+            if (ww < 12 || wh < 8 || ww > now.w || wh > now.h) continue;
+            for (let y = Math.max(0, coarse.y - 5); y <= Math.min(now.h - wh, coarse.y + 5); y++) {
+                for (let x = Math.max(0, coarse.x - 5); x <= Math.min(now.w - ww, coarse.x + 5); x++) {
+                    const s = ncc(tplF, znorm(patch(now, { x: x, y: y, w: ww, h: wh }, 'e', 32, 24)));
+                    if (s > best.ncc) best = { ncc: s, x: x, y: y, w: ww, h: wh, sc: sc };
+                }
+            }
+        }
+        // أقرب مكان تاني بعيد عن الأول، عشان نعرف الفرق
+        let rival = -2;
+        for (let sc = coarse.sc - 0.08; sc <= coarse.sc + 0.08; sc += 0.04) {
+            const ww = Math.round(baseBox.w * sc);
+            const wh = Math.round(baseBox.h * sc);
+            if (ww < 12 || wh < 8 || ww > now.w || wh > now.h) continue;
+            for (let y = 0; y + wh <= now.h; y += 6) {
+                for (let x = 0; x + ww <= now.w; x += 6) {
+                    if (Math.abs(x - best.x) < ww && Math.abs(y - best.y) < wh) continue;
+                    const s = ncc(tplF, znorm(patch(now, { x: x, y: y, w: ww, h: wh }, 'e', 32, 24)));
+                    if (s > rival) rival = s;
+                }
+            }
+        }
+        const margin = best.ncc - rival;
+        return {
+            ok: best.ncc >= NCC_MIN && margin >= MARGIN_MIN,
+            reason: best.ncc < NCC_MIN ? 'weak' : (margin < MARGIN_MIN ? 'ambiguous' : 'ok'),
+            ncc: Number(best.ncc.toFixed(3)),
+            margin: Number(margin.toFixed(3)),
+            scale: Number(best.sc.toFixed(2)),
+            centerX: best.x + best.w / 2,
+            centerY: best.y + best.h / 2,
+            unit: best.sc * baseBox.w
+        };
+    }
+
+    function roiEdge(img, centerX, centerY, unit) {
+        const w = (ROI.r - ROI.l) * unit;
+        const h = (ROI.b - ROI.t) * unit;
+        const x0 = centerX + ((ROI.l + ROI.r) / 2) * unit - w / 2;
+        const y0 = centerY + ((ROI.t + ROI.b) / 2) * unit - h / 2;
+        const c = document.createElement('canvas');
+        c.width = GW;
+        c.height = GH;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.imageSmoothingEnabled = true;
+        x.imageSmoothingQuality = 'high';
+        x.drawImage(img, x0, y0, w, h, 0, 0, GW, GH);
+        const d = x.getImageData(0, 0, GW, GH).data;
+        const g = new Float32Array(GW * GH);
+        for (let i = 0, p = 0; i < g.length; i++, p += 4) {
+            g[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+        }
+        const e = new Float32Array(GW * GH);
+        for (let y = 1; y < GH - 1; y++) {
+            for (let xx = 1; xx < GW - 1; xx++) {
+                const i = y * GW + xx;
+                e[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + GW] - g[i - GW]);
+            }
+        }
+        return { e: e, box: { x: Math.round(x0), y: Math.round(y0), w: Math.round(w), h: Math.round(h) } };
+    }
+
+    function blockStats(e, bx, by, ox, oy) {
+        const v = [];
+        for (let j = 0; j < BH; j++) {
+            for (let i = 0; i < BW; i++) {
+                const x = bx + i + ox;
+                const y = by + j + oy;
+                v.push((x < 0 || y < 0 || x >= GW || y >= GH) ? 0 : e[y * GW + x]);
+            }
+        }
+        let m = 0;
+        for (let k = 0; k < v.length; k++) m += v[k];
+        m /= v.length;
+        let s = 0;
+        for (let k = 0; k < v.length; k++) { v[k] -= m; s += v[k] * v[k]; }
+        s = Math.sqrt(s / v.length);
+        const z = new Float32Array(v.length);
+        for (let k = 0; k < v.length; k++) z[k] = s > 1e-6 ? v[k] / s : 0;
+        return { m: m, s: s, z: z };
+    }
+
+    function compareOnce(baseImg, baseAnchor, nowImg, nowAnchor, unitMul) {
+        const ra = roiEdge(baseImg, baseAnchor.centerX, baseAnchor.centerY, baseAnchor.unit);
+        const rb = roiEdge(nowImg, nowAnchor.centerX, nowAnchor.centerY, nowAnchor.unit * unitMul);
+        const blocks = [];
+        const map = [];
+        for (let by = 0; by + BH <= GH; by += BH) {
+            let row = '';
+            for (let bx = 0; bx + BW <= GW; bx += BW) {
+                const A = blockStats(ra.e, bx, by, 0, 0);
+                let bestC = -2;
+                let bestM = 0;
+                for (let oy = -1; oy <= 1; oy++) {
+                    for (let ox = -1; ox <= 1; ox++) {
+                        const B = blockStats(rb.e, bx, by, ox, oy);
+                        if (A.s < 1 || B.s < 1) continue;
+                        let c = 0;
+                        for (let k = 0; k < A.z.length; k++) c += A.z[k] * B.z[k];
+                        c /= A.z.length;
+                        if (c > bestC) { bestC = c; bestM = B.m; }
+                    }
+                }
+                const eA = A.m;
+                const eB = bestM;
+                let why = '';
+                if (eA > 6 && eB < eA * 0.35) why = 'lost';
+                else if (eB > 6 && eA < eB * 0.35) why = 'gained';
+                else if (eA > 6 && eB > 6 && bestC < 0.5) why = 'shaped';
+                blocks.push({ bx: bx, by: by, why: why });
+                row += why ? (why === 'lost' ? 'L' : why === 'gained' ? 'G' : 'X') : '.';
+            }
+            map.push(row);
+        }
+        const changed = blocks.filter(function (b) { return b.why; });
+        return {
+            pct: blocks.length ? 100 * changed.length / blocks.length : 0,
+            changed: changed.length,
+            total: blocks.length,
+            blocks: blocks,
+            map: map,
+            roi: rb.box
+        };
+    }
+
+    // النتيجة النهائية: رفض صريح لو الرقم مش واضح، وإلا نسبة التغيير جوه المنطقة بس
+    function compare(baseImg, baseBox, nowImg) {
+        const base = grayOf(baseImg);
+        const now = grayOf(nowImg);
+        const found = findNumber(base, baseBox, now);
+        if (!found.ok) {
+            return {
+                ok: false,
+                reason: found.reason,
+                text: found.reason === 'ambiguous' ? TEXT.twoNumbers : TEXT.noNumber,
+                ncc: found.ncc,
+                margin: found.margin
+            };
+        }
+        const baseAnchor = {
+            centerX: baseBox.x + baseBox.w / 2,
+            centerY: baseBox.y + baseBox.h / 2,
+            unit: baseBox.w
+        };
+        let best = null;
+        SCALE_SEARCH.forEach(function (m) {
+            const r = compareOnce(baseImg, baseAnchor, nowImg, found, m);
+            r.scaleUsed = m;
+            if (!best || r.pct < best.pct) best = r;
+        });
+        return {
+            ok: true,
+            pct: Number(best.pct.toFixed(1)),
+            changed: best.changed,
+            total: best.total,
+            blocks: best.blocks,
+            map: best.map,
+            roi: best.roi,
+            ncc: found.ncc,
+            margin: found.margin,
+            scale: found.scale,
+            scaleUsed: best.scaleUsed,
+            text: best.pct < 2 ? TEXT.clean : ''
+        };
+    }
+
+    window.Anchor = {
+        compare: compare,
+        findNumber: findNumber,
+        grayOf: grayOf,
+        NCC_MIN: NCC_MIN,
+        MARGIN_MIN: MARGIN_MIN,
+        ROI: ROI,
+        TEXT: TEXT
+    };
+})();
+
 /* مقارنة الصور: كل الحساب جوه المتصفح */
 (function () {
     'use strict';
@@ -717,11 +990,20 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                 takenAt: payload.takenAt || Date.now(),
                 w: payload.w || 0,
                 h: payload.h || 0,
+                numberBox: payload.numberBox || null,
                 bytes: payload.dataUrl ? Math.round(payload.dataUrl.length * 0.75) : 0
             };
             return run('baselines', 'readwrite', function (s) {
                 return s.put({ key: key, meta: meta, dataUrl: payload.dataUrl });
             }).then(function () { return meta; });
+        },
+        setNumberBox: function (type, number, side, box) {
+            const key = keyOf(type, number, side);
+            return run('baselines', 'readwrite', function (s) { return s.get(key); }).then(function (row) {
+                if (!row) return null;
+                row.meta.numberBox = box;
+                return run('baselines', 'readwrite', function (s) { return s.put(row); }).then(function () { return row.meta; });
+            });
         },
         deleteBaseline: function (type, number, side) {
             return run('baselines', 'readwrite', function (s) { return s.delete(keyOf(type, number, side)); })
@@ -1327,6 +1609,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
 
     function verdictOf(result) {
         if (!result.ok) return { cls: 'clear', text: 'مش هقدر أقارن' };
+        if (result.verdictText) return { cls: result.changedPct <= 5 ? 'none' : (result.changedPct <= 12 ? 'minor' : 'clear'), text: result.verdictText };
         if (result.changedPct <= 0.05) return { cls: 'none', text: 'مفيش تغيير ملحوظ' };
         if (result.changedPct <= 0.5) return { cls: 'minor', text: 'تغيير بسيط' };
         return { cls: 'clear', text: 'تغيير واضح' };
@@ -1619,6 +1902,127 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
 
     /* ---------- التصوير ---------- */
 
+    function anchorCompare(baseline, shot) {
+        var meta = baseline.meta || {};
+        if (meta.numberBox) return anchorCompareWith(baseline, shot, meta.numberBox);
+        setSync('دوس على الرقم في صورة الأساس…');
+        return askNumberBox(baseline, meta).then(function (box) {
+            setSync('بيقارن…');
+            return anchorCompareWith(baseline, shot, box);
+        });
+    }
+
+    function askNumberBox(baseline, meta) {
+        return new Promise(function (resolve) {
+            var area = $('resultArea');
+            area.innerHTML = '';
+            var card = document.createElement('div');
+            card.className = 'card';
+            var p = document.createElement('p');
+            p.className = 'verdict minor';
+            p.textContent = 'دوس على الرقم المكتوب على المعدة في صورة الأساس — مرة واحدة بس للجنب ده';
+            card.appendChild(p);
+            var img = document.createElement('img');
+            img.className = 'map';
+            img.src = baseline.dataUrl;
+            img.style.cursor = 'crosshair';
+            card.appendChild(img);
+            var note = document.createElement('p');
+            note.className = 'muted';
+            note.textContent = 'بعد كده البرنامج هيلاقي الرقم لوحده في كل صورة رجوع، ومش هيقارن حاجة بره المنطقة اللي حواليه.';
+            card.appendChild(note);
+            area.appendChild(card);
+            area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            img.onclick = function (ev) {
+                var rect = img.getBoundingClientRect();
+                var W = img.naturalWidth, H = img.naturalHeight;
+                var fx = (ev.clientX - rect.left) / rect.width;
+                var fy = (ev.clientY - rect.top) / rect.height;
+                var w = Math.round(W * 0.085);
+                var h = Math.round(w * 0.7);
+                var x = Math.max(0, Math.min(W - w, Math.round(fx * W - w / 2)));
+                var y = Math.max(0, Math.min(H - h, Math.round(fy * H - h / 2)));
+                var box = { x: x, y: y, w: w, h: h };
+                img.onclick = null;
+                Store.setNumberBox(meta.type, meta.number, meta.side, box).then(function () {
+                    resolve(box);
+                });
+            };
+        });
+    }
+
+    function anchorCompareWith(baseline, shot, box) {
+        var shotUrl = URL.createObjectURL(shot.blob);
+        return Promise.all([loadImg(baseline.dataUrl), loadImg(shotUrl)]).then(function (imgs) {
+            var base = imgs[0];
+            var now = imgs[1];
+            var r = window.Anchor.compare(base, box, now);
+            var W = now.naturalWidth, H = now.naturalHeight;
+            if (!r.ok) {
+                return { ok: false, problem: r.text, changedPct: 0, regions: [], width: W, height: H, anchorNcc: r.ncc, anchorMargin: r.margin };
+            }
+            var cols = 12, rows = 8;
+            var grid = [];
+            for (var j = 0; j < rows; j++) {
+                var line = [];
+                for (var i = 0; i < cols; i++) line.push(0);
+                grid.push(line);
+            }
+            r.blocks.forEach(function (b) {
+                if (!b.why) return;
+                grid[Math.floor(b.by / 8)][Math.floor(b.bx / 8)] = 1;
+            });
+            var seen = {};
+            var regions = [];
+            function flood(si, sj) {
+                var stack = [[si, sj]];
+                var minI = si, maxI = si, minJ = sj, maxJ = sj, n = 0;
+                seen[si + ',' + sj] = 1;
+                while (stack.length) {
+                    var c = stack.pop();
+                    var ci = c[0], cj = c[1];
+                    n++;
+                    if (ci < minI) minI = ci;
+                    if (ci > maxI) maxI = ci;
+                    if (cj < minJ) minJ = cj;
+                    if (cj > maxJ) maxJ = cj;
+                    [[ci - 1, cj], [ci + 1, cj], [ci, cj - 1], [ci, cj + 1]].forEach(function (p) {
+                        var a = p[0], b = p[1];
+                        if (a < 0 || b < 0 || a >= cols || b >= rows) return;
+                        if (grid[b][a] && !seen[a + ',' + b]) { seen[a + ',' + b] = 1; stack.push([a, b]); }
+                    });
+                }
+                return { minI: minI, maxI: maxI, minJ: minJ, maxJ: maxJ, n: n };
+            }
+            for (var rj = 0; rj < rows; rj++) {
+                for (var ri = 0; ri < cols; ri++) {
+                    if (!grid[rj][ri] || seen[ri + ',' + rj]) continue;
+                    var cl = flood(ri, rj);
+                    regions.push({
+                        x: Math.round(r.roi.x + (cl.minI / cols) * r.roi.w),
+                        y: Math.round(r.roi.y + (cl.minJ / rows) * r.roi.h),
+                        w: Math.round(((cl.maxI - cl.minI + 1) / cols) * r.roi.w),
+                        h: Math.round(((cl.maxJ - cl.minJ + 1) / rows) * r.roi.h),
+                        share: Math.round(100 * cl.n / (cols * rows))
+                    });
+                }
+            }
+            regions.sort(function (p, q) { return q.share - p.share; });
+            var text = r.pct <= 5 ? 'مفيش تغيير ملحوظ' : (r.pct <= 12 ? 'تغيير بسيط' : 'تغيير واضح');
+            return {
+                ok: true,
+                changedPct: r.pct,
+                regions: regions.slice(0, 4),
+                width: W,
+                height: H,
+                verdictText: text,
+                anchorNcc: r.ncc,
+                anchorMargin: r.margin,
+                anchorScale: r.scale
+            };
+        });
+    }
+
     function handleShot(file) {
         if (!file) return;
         state.busy = true;
@@ -1641,8 +2045,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                 return;
             }
             setSync('بيقارن…');
-            var baseBlob = dataURLToBlob(baseline.dataUrl);
-            return window.EquipCompare.compare(baseBlob, shot.blob).then(function (result) {
+            return anchorCompare(baseline, shot).then(function (result) {
                 setSync('');
                 state.busy = false;
                 renderAll();
