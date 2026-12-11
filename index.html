@@ -1,0 +1,2060 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#251f21">
+<link rel="manifest" href="manifest.webmanifest">
+<base target="_top">
+<title>فحص المعدات</title>
+<link rel="apple-touch-icon" href="https://ssl.gstatic.com/docs/script/images/logo/script-64.png">
+<style>
+:root{--ink:#251f21;--ink2:#585254;--ink4:#c0bebf;--page:#fff;--ground:#f4efec;--hair:#eae9ea;--teal:#73a89a;--red:#ed313e}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--ground);color:var(--ink);font-family:"Segoe UI","Noto Kufi Arabic","Geeza Pro",Tahoma,system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+body{padding-bottom:env(safe-area-inset-bottom)}
+.bar{position:sticky;top:0;z-index:5;background:var(--ground);border-bottom:1px solid var(--hair);padding-top:env(safe-area-inset-top)}
+.bar-in{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 6px}
+h1{font-size:19px;margin:0;font-weight:600}
+.tabs{display:flex;gap:4px;padding:0 12px}
+.tab{flex:1;min-height:44px;border:0;background:none;color:var(--ink2);font:inherit;font-size:14px;border-bottom:2px solid transparent;cursor:pointer}
+.tab.is-on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+main{padding:12px 12px 40px;max-width:560px;margin:0 auto}
+.screen[hidden]{display:none}
+.card{background:var(--page);border-radius:16px;padding:14px;margin-bottom:12px;border:1px solid var(--hair)}
+.label{margin:0 0 6px;font-size:12px;color:var(--ink2)}
+.label:not(:first-child){margin-top:14px}
+.muted{color:var(--ink2);font-size:13px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;min-width:52px;padding:0 14px;border:1px solid var(--hair);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip.is-on{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.chip-strong{background:var(--ink);border-color:var(--ink);color:#fff;font-size:13px;min-height:36px}
+.type-chip{min-height:56px;padding:0 14px;gap:8px}
+.type-icon{font-size:20px;line-height:1}
+.type-code{font-size:11px;font-weight:700;letter-spacing:.5px;color:#73a89a;background:rgba(115,168,154,.14);border-radius:6px;padding:2px 6px}
+.chip.is-on .type-code{color:#fff;background:rgba(255,255,255,.22)}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--teal);display:inline-block}
+.chip.is-on .dot{background:#fff}
+.chip.is-empty{color:var(--ink2);border-style:dashed}
+.field{width:100%;min-height:48px;margin-top:8px;padding:0 14px;border:1px solid var(--hair);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:16px}
+.field:focus{outline:2px solid var(--teal);outline-offset:-1px}
+.actions{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.btn{min-height:52px;padding:0 18px;border-radius:12px;border:1px solid var(--hair);background:#fff;color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
+.btn-main{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.btn-quiet{font-size:15px}
+.btn-danger{color:var(--red);border-color:var(--red)}
+.btn:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row .btn{flex:1 1 auto}
+.base-thumb{display:flex;gap:12px;align-items:center}
+.base-thumb img{width:96px;height:72px;object-fit:cover;border-radius:10px;background:var(--ground);flex:none}
+.base-thumb strong{display:block;font-size:15px}
+.base-thumb span{color:var(--ink2);font-size:13px}
+.empty-base{text-align:center;padding:10px 0;color:var(--ink2);font-size:14px}
+.verdict{font-size:18px;font-weight:600;margin:0 0 4px}
+.verdict.none{color:var(--teal)}
+.verdict.minor{color:var(--ink)}
+.verdict.clear{color:var(--red)}
+.facts{display:flex;flex-direction:column;margin:10px 0}
+.fact{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--hair);font-size:14px}
+.fact:last-child{border-bottom:0}
+.viewtabs{display:flex;gap:8px;margin:10px 0}
+.viewtabs .chip{flex:1;justify-content:center}
+.wipe{position:relative;border-radius:12px;overflow:hidden;background:#000;line-height:0}
+.wipe img{display:block;width:100%;height:auto}
+.wipe .top{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wipe .tag{position:absolute;top:8px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;line-height:18px}
+.wipe .tag.start{inset-inline-start:8px}
+.wipe .tag.end{inset-inline-end:8px}
+input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
+.map{display:block;width:100%;height:auto;border-radius:12px}
+.regions{margin:8px 0 0;padding-inline-start:20px;font-size:14px}
+.note{font-size:12px;color:var(--ink2);margin:6px 0 0}
+.unit-row{padding:12px 0;border-bottom:1px solid var(--hair)}
+.unit-row:last-child{border-bottom:0}
+.unit-row .name{font-weight:600}
+.unit-row .sub{color:var(--ink2);font-size:13px}
+.sides-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:8px}
+.side-cell{text-align:center;font-size:12px;color:var(--ink2)}
+.side-cell img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--ground);display:block}
+.side-cell .none{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border:1px dashed var(--ink4);border-radius:8px}
+.toast{position:fixed;inset-inline:16px;bottom:20px;z-index:20;background:var(--ink);color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;text-align:center}
+.spinner{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:14px}
+.spinner::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--hair);border-top-color:var(--teal);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-in">
+    <h1>فحص المعدات</h1>
+    <span id="syncState" class="muted" style="margin:0"></span>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab is-on" data-screen="check">افحص</button>
+    <button class="tab" data-screen="units">المعدات</button>
+    <button class="tab" data-screen="settings">الإعدادات</button>
+  </nav>
+</header>
+
+<main>
+  <section id="screen-check" class="screen">
+    <div class="card">
+      <p class="label">نوع المعدة</p>
+      <div class="chips" id="typeChips"></div>
+      <p class="label">رقم المعدة</p>
+      <div class="chips" id="numberChips"></div>
+      <input id="numberInput" class="field" type="text" inputmode="numeric" autocomplete="off" placeholder="اكتب الرقم اللي على المعدة">
+      <p class="label">الجنب</p>
+      <div class="chips" id="sideChips"></div>
+    </div>
+
+    <div class="card" id="baselineCard"><div id="baselineBox"></div></div>
+
+    <div class="actions">
+      <button id="shootBtn" class="btn btn-main" disabled>صوّر</button>
+      <button id="ghostBtn" class="btn btn-quiet" hidden>شوف الأساس فوق الكاميرا</button>
+      <button id="galleryBtn" class="btn btn-quiet" hidden>اختار صورة من المعرض</button>
+    </div>
+
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+    <input id="galleryInput" type="file" accept="image/*" hidden>
+
+    <div id="resultArea"></div>
+  </section>
+
+  <section id="screen-units" class="screen" hidden>
+    <div id="unitsList"></div>
+  </section>
+
+  <section id="screen-settings" class="screen" hidden>
+    <div class="card">
+      <p class="label">مكان الصور</p>
+      <p class="muted" id="folderInfo">بيتحمّل…</p>
+      <div class="row">
+        <button id="exportBtn" class="btn btn-quiet">نزّل نسخة احتياطية</button>
+        <button id="importBtn" class="btn btn-quiet">استورد ملف</button>
+      </div>
+      <input id="importInput" type="file" accept="application/json,.json" hidden>
+      <p class="muted" id="storageInfo" style="margin-top:10px"></p>
+    </div>
+
+    <div class="card">
+      <p class="label">تثبيت التطبيق على الشاشة</p>
+      <p class="muted">من كروم على أندرويد: افتح الرابط، دوس على النقط التلاتة فوق، واختار «إضافة إلى الشاشة الرئيسية». على الآيفون من سفاري: زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».</p>
+    </div>
+
+    <div class="card">
+      <p class="label">إخلاء مسؤولية</p>
+      <p class="muted">التطبيق بيقارن الشكل في الصورة بس. مش بيقيس عمق الخبطة، ومش بيعرف الفرق بين خبطة قديمة وجديدة. القرار النهائي بعينك.</p>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+/* مقارنة الصور: كل الحساب جوه المتصفح */
+(function () {
+    'use strict';
+
+    const WORK_WIDTH = 760;
+    const SCALES = [0.62, 0.72, 0.82, 0.9, 1, 1.09, 1.2, 1.32, 1.46, 1.62];
+
+    function loadBitmap(blob) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('الصورة مش بتفتح')); };
+            img.src = url;
+        });
+    }
+
+    // صغّر الصورة عند التصوير عشان التخزين والمقارنة يبقوا سريعين
+    function shrink(blob, maxEdge) {
+        return loadBitmap(blob).then((img) => {
+            const long = Math.max(img.width, img.height);
+            const scale = long > maxEdge ? maxEdge / long : 1;
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            return new Promise((resolve) => {
+                canvas.toBlob((out) => resolve({ blob: out, w, h }), 'image/jpeg', 0.88);
+            });
+        });
+    }
+
+    function drawCover(ctx, img, w, h, scale) {
+        const s = Math.max(w / img.width, h / img.height) * (scale || 1);
+        const dw = img.width * s;
+        const dh = img.height * s;
+        ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    }
+
+    function grayAt(img, w, h, scale) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+        drawCover(ctx, img, w, h, scale);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const out = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < out.length; i++, p += 4) {
+            out[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+        }
+        return out;
+    }
+
+    function quarter(src, w, h) {
+        const qw = Math.floor(w / 4);
+        const qh = Math.floor(h / 4);
+        const out = new Float32Array(qw * qh);
+        for (let y = 0; y < qh; y++) {
+            for (let x = 0; x < qw; x++) {
+                let sum = 0;
+                for (let j = 0; j < 4; j++) {
+                    const row = (y * 4 + j) * w + x * 4;
+                    for (let i = 0; i < 4; i++) sum += src[row + i];
+                }
+                out[y * qw + x] = sum / 16;
+            }
+        }
+        return { data: out, w: qw, h: qh };
+    }
+
+    function shiftCost(a, b, w, h, dx, dy) {
+        let total = 0;
+        let count = 0;
+        for (let y = 2; y < h - 2; y++) {
+            const by = y + dy;
+            if (by < 0 || by >= h) continue;
+            for (let x = 2; x < w - 2; x++) {
+                const bx = x + dx;
+                if (bx < 0 || bx >= w) continue;
+                total += Math.abs(a[y * w + x] - b[by * w + bx]);
+                count++;
+            }
+        }
+        return count ? total / count : Infinity;
+    }
+
+    function bestShift(qa, qb) {
+        const R = 8;
+        let best = { dx: 0, dy: 0, cost: Infinity };
+        for (let dy = -R; dy <= R; dy += 2) {
+            for (let dx = -R; dx <= R; dx += 2) {
+                const cost = shiftCost(qa.data, qb.data, qa.w, qa.h, dx, dy);
+                if (cost < best.cost) best = { dx, dy, cost };
+            }
+        }
+        const cx = best.dx;
+        const cy = best.dy;
+        for (let dy = cy - 2; dy <= cy + 2; dy++) {
+            for (let dx = cx - 2; dx <= cx + 2; dx++) {
+                const cost = shiftCost(qa.data, qb.data, qa.w, qa.h, dx, dy);
+                if (cost < best.cost) best = { dx, dy, cost };
+            }
+        }
+        return best;
+    }
+
+    function gradOf(g, w, h) {
+        const out = new Float32Array(w * h);
+        for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+                const i = y * w + x;
+                out[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + w] - g[i - w]);
+            }
+        }
+        return out;
+    }
+
+    // يدوّر على أحسن مقياس (زووم) وأحسن إزاحة مع بعض، على الحواف مش على اللون
+    function alignImages(aSmall, imgB, wA, hA, factor) {
+        const qa = quarter(gradOf(aSmall, wA, hA), wA, hA);
+        let meanA = 0;
+        for (let i = 0; i < qa.data.length; i++) meanA += qa.data[i];
+        meanA = qa.data.length ? meanA / qa.data.length : 1;
+
+        function evaluate(scale) {
+            const g = grayAt(imgB, wA, hA, scale);
+            const qb = quarter(gradOf(g, wA, hA), wA, hA);
+            const r = bestShiftR(qa, qb, 10);
+            return { scale: scale, qdx: r.dx, qdy: r.dy, cost: r.cost };
+        }
+
+        let best = null;
+        [0.6, 0.72, 0.85, 1, 1.18, 1.4, 1.65].forEach(function (s) {
+            const r = evaluate(s);
+            if (!best || r.cost < best.cost) best = r;
+        });
+        [0.06, 0.02].forEach(function (step) {
+            let improved = true;
+            let guard = 0;
+            while (improved && guard < 6) {
+                improved = false;
+                guard++;
+                [-1, 1].forEach(function (dir) {
+                    const s = Math.round((best.scale + dir * step) * 1000) / 1000;
+                    if (s < 0.5 || s > 1.9) return;
+                    const r = evaluate(s);
+                    if (r.cost < best.cost - 1e-6) { best = r; improved = true; }
+                });
+            }
+        });
+
+        best.dx = best.qdx * 4 * factor;
+        best.dy = best.qdy * 4 * factor;
+        best.atEdge = Math.abs(best.qdx) >= 10 || Math.abs(best.qdy) >= 10;
+        best.relCost = meanA > 0.5 ? best.cost / meanA : best.cost;
+        return best;
+    }
+
+    function blur3(g, w, h) {
+        const out = new Float32Array(w * h);
+        for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+                const i = y * w + x;
+                out[i] = (g[i - w - 1] + g[i - w] + g[i - w + 1] +
+                    g[i - 1] + g[i] + g[i + 1] +
+                    g[i + w - 1] + g[i + w] + g[i + w + 1]) / 9;
+            }
+        }
+        return out;
+    }
+
+    function median(values) {
+        if (!values.length) return 0;
+        values.sort((x, y) => x - y);
+        return values[Math.floor(values.length / 2)];
+    }
+
+
+    function grayFromCanvas(canvas, w, h, scale) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+        const s = Math.max(w / canvas.width, h / canvas.height) * (scale || 1);
+        const dw = canvas.width * s;
+        const dh = canvas.height * s;
+        ctx.drawImage(canvas, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const out = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < out.length; i++, p += 4) {
+            out[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+        }
+        return out;
+    }
+
+    function bestShiftR(qa, qb, R) {
+        let best = { dx: 0, dy: 0, cost: Infinity };
+        for (let dy = -R; dy <= R; dy += 2) {
+            for (let dx = -R; dx <= R; dx += 2) {
+                const cost = shiftCost(qa.data, qb.data, qa.w, qa.h, dx, dy);
+                if (cost < best.cost) best = { dx, dy, cost };
+            }
+        }
+        const cx = best.dx;
+        const cy = best.dy;
+        for (let dy = cy - 2; dy <= cy + 2; dy++) {
+            for (let dx = cx - 2; dx <= cx + 2; dx++) {
+                const cost = shiftCost(qa.data, qb.data, qa.w, qa.h, dx, dy);
+                if (cost < best.cost) best = { dx, dy, cost };
+            }
+        }
+        return best;
+    }
+
+    // توجيه مباشر وقت التصوير: بيقول للواحد يتقدّم ولا يبعد ولا يتحرك فين
+    function createGuide(baseImg, size) {
+        size = size || 240;
+        const w = size;
+        const h = Math.max(120, Math.round(size * baseImg.height / baseImg.width));
+        const base = grayAt(baseImg, w, h, 1);
+        const qa = quarter(base, w, h);
+        const steps = [0.78, 0.86, 0.94, 1, 1.07, 1.16, 1.28];
+        return {
+            w: w,
+            h: h,
+            analyse: function (frameCanvas) {
+                let best = null;
+                for (let k = 0; k < steps.length; k++) {
+                    const s = steps[k];
+                    const g = grayFromCanvas(frameCanvas, w, h, s);
+                    const qb = quarter(g, w, h);
+                    const r = bestShiftR(qa, qb, 6);
+                    if (!best || r.cost < best.cost) best = { scale: s, dx: r.dx * 4, dy: r.dy * 4, cost: r.cost };
+                }
+                const dxFrac = best.dx / w;
+                const dyFrac = best.dy / h;
+                const scaleErr = best.scale - 1;
+                let text;
+                let ready = false;
+                if (Math.abs(scaleErr) > 0.1) {
+                    text = scaleErr > 0 ? 'اتقدّم ناحية المعدة' : 'ابعد شوية لورا';
+                } else if (Math.abs(dxFrac) > 0.04) {
+                    text = dxFrac > 0 ? 'اتحرك ناحية اليمين' : 'اتحرك ناحية الشمال';
+                } else if (Math.abs(dyFrac) > 0.04) {
+                    text = dyFrac > 0 ? 'انزل شوية' : 'ارفع الكاميرا شوية';
+                } else if (Math.abs(scaleErr) > 0.05 || Math.abs(dxFrac) > 0.022 || Math.abs(dyFrac) > 0.022) {
+                    text = 'قرّب أكتر — لسه مش مطابق';
+                } else {
+                    ready = true;
+                    text = 'تمام، صوّر دلوقتي';
+                }
+                return { scale: best.scale, dx: best.dx, dy: best.dy, ready: ready, text: text, cost: best.cost };
+            }
+        };
+    }
+
+    function compare(baseBlob, nowBlob) {
+        return Promise.all([loadBitmap(baseBlob), loadBitmap(nowBlob)]).then(([imgA, imgB]) => {
+            const aspect = imgA.width / imgA.height;
+            let w = Math.min(WORK_WIDTH, imgA.width);
+            let h = Math.round(w / aspect);
+            if (h > 1000) { h = 1000; w = Math.round(h * aspect); }
+
+            const wA = Math.max(160, Math.round(w / 2));
+            const hA = Math.max(120, Math.round(h / 2));
+            const aSmall = grayAt(imgA, wA, hA, 1);
+            const align = alignImages(aSmall, imgB, wA, hA, w / wA);
+            let a = grayAt(imgA, w, h, 1);
+            let b = grayAt(imgB, w, h, align.scale);
+            if (Math.abs(align.scale - 1) > 0.06) {
+                a = blur3(a, w, h);
+                b = blur3(b, w, h);
+            }
+            const shift = { dx: Math.round(align.dx), dy: Math.round(align.dy) };
+
+            const scaleErr = Math.abs(align.scale - 1);
+            if (scaleErr > 0.15 || align.atEdge || align.relCost > 0.85) {
+                const pre = document.createElement('canvas');
+                pre.width = w;
+                pre.height = h;
+                pre.getContext('2d').drawImage(imgB, 0, 0, w, h);
+                return {
+                    ok: false,
+                    problem: scaleErr > 0.15
+                        ? 'الصورتين على مسافة مختلفة. قرّب أو ابعد لحد ما الإطار يطابق الأساس.'
+                        : 'الصورتين مش من نفس الزاوية. صوّر تاني من نفس المكان اللي صوّرت منه الأساس.',
+                    changedPct: 0,
+                    regions: [],
+                    shift: shift,
+                    width: w,
+                    height: h,
+                    scale: align.scale,
+                    matchFrac: 0,
+                    overlay: pre.toDataURL('image/jpeg', 0.86)
+                };
+            }
+
+            const out = document.createElement('canvas');
+            out.width = w;
+            out.height = h;
+            const outCtx = out.getContext('2d');
+            outCtx.drawImage(imgB, 0, 0, w, h);
+            const overlayPlain = () => out.toDataURL('image/jpeg', 0.86);
+
+            const signed = new Float32Array(w * h);
+            const sampled = [];
+            const valid = new Uint8Array(w * h);
+            const margin = Math.round(Math.min(w, h) * 0.025);
+            for (let y = 0; y < h; y++) {
+                const by = y + shift.dy;
+                for (let x = 0; x < w; x++) {
+                    const bx = x + shift.dx;
+                    if (by < 0 || by >= h || bx < 0 || bx >= w) continue;
+                    if (x < margin || y < margin || x > w - margin || y > h - margin) continue;
+                    const i = y * w + x;
+                    const d = b[by * w + bx] - a[i];
+                    signed[i] = d;
+                    valid[i] = 1;
+                    if ((x + y) % 4 === 0) sampled.push(d);
+                }
+            }
+
+            const bias = median(sampled);
+
+            let matched = 0;
+            for (let i = 0; i < sampled.length; i++) {
+                if (Math.abs(sampled[i] - bias) <= 26) matched++;
+            }
+            const matchFrac = sampled.length ? matched / sampled.length : 0;
+
+            // لو الصورتين مش من نفس الزاوية أو المسافة، منعطي حكمش
+            if (matchFrac < 0.45 || align.atEdge || align.relCost > 0.85) {
+                return {
+                    ok: false,
+                    problem: 'الصورتين مش من نفس الزاوية أو نفس المسافة. صوّر تاني من نفس المكان اللي صوّرت منه الأساس.',
+                    changedPct: 0,
+                    regions: [],
+                    shift: shift,
+                    width: w,
+                    height: h,
+                    scale: align.scale,
+                    matchFrac: matchFrac,
+                    overlay: overlayPlain()
+                };
+            }
+
+            const residual = new Float32Array(w * h);
+            for (let i = 0; i < residual.length; i++) {
+                residual[i] = valid[i] ? Math.abs(signed[i] - bias) : 0;
+            }
+
+            const blurred = new Float32Array(w * h);
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const i = y * w + x;
+                    blurred[i] = (residual[i - w - 1] + residual[i - w] + residual[i - w + 1] +
+                        residual[i - 1] + residual[i] + residual[i + 1] +
+                        residual[i + w - 1] + residual[i + w] + residual[i + w + 1]) / 9;
+                }
+            }
+
+            let sum = 0, sumSq = 0, count = 0;
+            for (let i = 0; i < blurred.length; i++) {
+                if (!valid[i]) continue;
+                sum += blurred[i];
+                sumSq += blurred[i] * blurred[i];
+                count++;
+            }
+            const mean = count ? sum / count : 0;
+            const std = count ? Math.sqrt(Math.max(0, sumSq / count - mean * mean)) : 0;
+            const threshold = Math.min(64, Math.max(26, mean + 3.6 * std));
+
+            const mask = new Uint8Array(w * h);
+            let changed = 0;
+            for (let i = 0; i < mask.length; i++) {
+                if (valid[i] && blurred[i] > threshold) { mask[i] = 1; changed++; }
+            }
+            const changedPct = count ? (changed / count) * 100 : 0;
+
+            const cell = 16;
+            const cw = Math.ceil(w / cell);
+            const ch = Math.ceil(h / cell);
+            const cells = new Uint32Array(cw * ch);
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    if (!mask[y * w + x]) continue;
+                    cells[Math.floor(y / cell) * cw + Math.floor(x / cell)]++;
+                }
+            }
+            const active = new Uint8Array(cw * ch);
+            for (let i = 0; i < cells.length; i++) active[i] = cells[i] >= 10 ? 1 : 0;
+
+            const seen = new Uint8Array(cw * ch);
+            const regions = [];
+            for (let start = 0; start < active.length; start++) {
+                if (!active[start] || seen[start]) continue;
+                const stack = [start];
+                seen[start] = 1;
+                let minX = cw, minY = ch, maxX = 0, maxY = 0, pixels = 0;
+                while (stack.length) {
+                    const idx = stack.pop();
+                    const cx = idx % cw;
+                    const cy = Math.floor(idx / cw);
+                    if (cx < minX) minX = cx;
+                    if (cx > maxX) maxX = cx;
+                    if (cy < minY) minY = cy;
+                    if (cy > maxY) maxY = cy;
+                    pixels += cells[idx];
+                    const around = [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1],
+                        [cx - 1, cy - 1], [cx + 1, cy + 1], [cx - 1, cy + 1], [cx + 1, cy - 1]];
+                    for (let k = 0; k < around.length; k++) {
+                        const nx = around[k][0], ny = around[k][1];
+                        if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue;
+                        const n = ny * cw + nx;
+                        if (active[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+                    }
+                }
+                regions.push({
+                    x: minX * cell,
+                    y: minY * cell,
+                    w: Math.min(w, (maxX + 1) * cell) - minX * cell,
+                    h: Math.min(h, (maxY + 1) * cell) - minY * cell,
+                    share: count ? (pixels / count) * 100 : 0
+                });
+            }
+            regions.sort((r1, r2) => r2.share - r1.share);
+            const top = regions.filter((r) => r.share >= 0.15).slice(0, 4);
+
+            const paint = outCtx.getImageData(0, 0, w, h);
+            const alpha = 0.62;
+            for (let i = 0; i < mask.length; i++) {
+                if (!mask[i]) continue;
+                const p = i * 4;
+                paint.data[p] = Math.round(237 * alpha + paint.data[p] * (1 - alpha));
+                paint.data[p + 1] = Math.round(49 * alpha + paint.data[p + 1] * (1 - alpha));
+                paint.data[p + 2] = Math.round(62 * alpha + paint.data[p + 2] * (1 - alpha));
+            }
+            outCtx.putImageData(paint, 0, 0);
+            outCtx.lineWidth = Math.max(2, w / 260);
+            const fontSize = Math.round(w / 34);
+            outCtx.font = '600 ' + fontSize + 'px sans-serif';
+            top.forEach((region, index) => {
+                outCtx.strokeStyle = '#ed313e';
+                outCtx.strokeRect(region.x, region.y, region.w, region.h);
+                const label = String(index + 1);
+                const pad = Math.round(w / 120);
+                const boxW = outCtx.measureText(label).width + pad * 2;
+                const boxH = fontSize + pad * 2;
+                const bx = Math.max(0, Math.min(w - boxW, region.x));
+                const by = Math.max(0, region.y - boxH);
+                outCtx.fillStyle = '#ed313e';
+                outCtx.fillRect(bx, by, boxW, boxH);
+                outCtx.fillStyle = '#fff';
+                outCtx.textBaseline = 'middle';
+                outCtx.fillText(label, bx + pad, by + boxH / 2);
+            });
+
+            const tooDifferent = changedPct > 32;
+            return {
+                ok: !tooDifferent,
+                problem: tooDifferent ? 'الصورتين مختلفين في حاجة كبيرة: يا إما مش نفس الزاوية، يا إما واحدة منهم لصورة تانية.' : null,
+                changedPct: changedPct,
+                regions: top,
+                shift: shift,
+                width: w,
+                height: h,
+                scale: align.scale,
+                matchFrac: matchFrac,
+                overlay: out.toDataURL('image/jpeg', 0.86)
+            };
+        });
+    }
+
+    window.EquipCompare = { compare: compare, shrink: shrink, loadBitmap: loadBitmap, createGuide: createGuide };
+})();
+
+</script>
+<script>
+/* التخزين: IndexedDB على التليفون */
+(function () {
+    'use strict';
+
+    const DB_NAME = 'equip-inspect';
+    const DB_VERSION = 2;
+
+    function open() {
+        return new Promise(function (resolve, reject) {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = function () {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('baselines')) db.createObjectStore('baselines', { keyPath: 'key' });
+                if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'key' });
+                if (!db.objectStoreNames.contains('log')) db.createObjectStore('log', { keyPath: 'id', autoIncrement: true });
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { reject(req.error || new Error('التخزين مش شغال')); };
+        });
+    }
+
+    let dbp = null;
+    function db() {
+        if (!dbp) dbp = open();
+        return dbp;
+    }
+
+    function run(store, mode, fn) {
+        return db().then(function (d) {
+            return new Promise(function (resolve, reject) {
+                const tx = d.transaction(store, mode);
+                const s = tx.objectStore(store);
+                let out;
+                const req = fn(s);
+                if (req) {
+                    req.onsuccess = function () { out = req.result; };
+                    req.onerror = function () { reject(req.error); };
+                }
+                tx.oncomplete = function () { resolve(out); };
+                tx.onerror = function () { reject(tx.error); };
+            });
+        });
+    }
+
+    function keyOf(type, number, side) {
+        return type + '|' + number + '|' + side;
+    }
+
+    const Store = {
+        keyOf: keyOf,
+        list: function () {
+            return run('baselines', 'readonly', function (s) { return s.getAll(); }).then(function (rows) {
+                return (rows || []).map(function (r) { return r.meta; });
+            });
+        },
+        getBaseline: function (type, number, side) {
+            return run('baselines', 'readonly', function (s) { return s.get(keyOf(type, number, side)); })
+                .then(function (row) {
+                    if (!row) return null;
+                    return { meta: row.meta, dataUrl: row.dataUrl };
+                });
+        },
+        saveBaseline: function (payload) {
+            const key = keyOf(payload.type, payload.number, payload.side);
+            const meta = {
+                key: key,
+                type: payload.type,
+                number: String(payload.number),
+                side: payload.side,
+                takenAt: payload.takenAt || Date.now(),
+                w: payload.w || 0,
+                h: payload.h || 0,
+                bytes: payload.dataUrl ? Math.round(payload.dataUrl.length * 0.75) : 0
+            };
+            return run('baselines', 'readwrite', function (s) {
+                return s.put({ key: key, meta: meta, dataUrl: payload.dataUrl });
+            }).then(function () { return meta; });
+        },
+        deleteBaseline: function (type, number, side) {
+            return run('baselines', 'readwrite', function (s) { return s.delete(keyOf(type, number, side)); })
+                .then(function () { return true; });
+        },
+        saveResult: function (payload) {
+            const entry = payload.entry || {};
+            entry.at = entry.at || Date.now();
+            return run('log', 'readwrite', function (s) { return s.add(entry); })
+                .then(function () { return { ok: true }; });
+        },
+        history: function (type, number) {
+            return run('log', 'readonly', function (s) { return s.getAll(); }).then(function (rows) {
+                return (rows || []).filter(function (r) {
+                    return String(r.number) === String(number) && (!type || !r.type || r.type === type);
+                }).reverse().slice(0, 40);
+            });
+        },
+        exportAll: function () {
+            return run('baselines', 'readonly', function (s) { return s.getAll(); }).then(function (rows) {
+                const payload = { items: rows || [], exportedAt: Date.now() };
+                const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'نسخة-فحص-المعدات.json';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+                return { url: url };
+            });
+        },
+        importAll: function (payload) {
+            const items = (payload && payload.items) || [];
+            return items.reduce(function (chain, row) {
+                return chain.then(function (n) {
+                    if (!row || !row.key || !row.dataUrl) return n;
+                    return run('baselines', 'readwrite', function (s) { return s.put(row); }).then(function () { return n + 1; });
+                });
+            }, Promise.resolve(0));
+        }
+    };
+
+    window.Store = Store;
+})();
+
+</script>
+<script>
+/* واجهة التطبيق — نسخة Drive */
+(function () {
+    'use strict';
+
+    var TYPES = [
+        { name: 'بوش باك', code: 'PB', icon: '🛻' },
+        { name: 'أتوبيس ركاب', code: 'PC', icon: '🚌' },
+        { name: 'عربية الكاترين', code: 'CT', icon: '🍱' },
+        { name: 'عربية الميدكال ليفت', code: 'ML', icon: '🚐' },
+        { name: 'عربية المياه', code: 'WT', icon: '💧' },
+        { name: 'عربية التوليت', code: 'TT', icon: '🚽' },
+        { name: 'الجرار', code: 'TC', icon: '🚜' },
+        { name: 'جراند باور', code: 'GP', icon: '⚡' },
+        { name: 'سلم الركاب', code: 'PS', icon: '🪜' },
+        { name: 'سير حقائب', code: 'CB', icon: '🛄' }
+    ];
+    var TYPE_NAMES = TYPES.map(function (t) { return t.name; });
+    function typeInfo(name) {
+        for (var i = 0; i < TYPES.length; i++) if (TYPES[i].name === name) return TYPES[i];
+        return { name: name, code: '', icon: '🔧' };
+    }
+    function typeCode(name) { return typeInfo(name).code; }
+    var SIDES = ['أمام', 'خلف', 'يمين', 'شمال', 'فوق', 'تحت', 'جنب تاني'];
+
+    var state = {
+        type: TYPES[0].name,
+        number: '',
+        side: SIDES[0],
+        list: [],
+        cache: {},
+        busy: false,
+        lastShot: null
+    };
+
+    function $(id) { return document.getElementById(id); }
+
+    function api(name) {
+        var args = Array.prototype.slice.call(arguments, 1);
+        return Promise.resolve().then(function () {
+            switch (name) {
+                case 'apiList': return Store.list();
+                case 'apiGetBaseline': return Store.getBaseline(args[0], args[1], args[2]);
+                case 'apiSaveBaseline': return Store.saveBaseline(args[0]);
+                case 'apiDeleteBaseline': return Store.deleteBaseline(args[0], args[1], args[2]);
+                case 'apiInfo': return { folderName: 'ذاكرة التليفون', folderUrl: '', email: '' };
+                case 'apiExportToDrive': return Store.exportAll();
+                case 'apiImportAll': return Store.importAll(args[0]);
+                case 'apiSaveResult': return Store.saveResult(args[0]);
+                case 'apiUnitHistory': return Store.history(args[0], args[1]);
+                default: return Promise.reject(new Error('طلب مش معروف: ' + name));
+            }
+        });
+    }
+
+    function toast(text) {
+        var el = $('toast');
+        el.textContent = text;
+        el.hidden = false;
+        clearTimeout(el._t);
+        el._t = setTimeout(function () { el.hidden = true; }, 3200);
+    }
+
+    function keyOf(type, number, side) { return type + '|' + number + '|' + side; }
+
+    function findMeta(type, number, side) {
+        var k = keyOf(type, number, side);
+        for (var i = 0; i < state.list.length; i++) {
+            if (state.list[i].key === k) return state.list[i];
+        }
+        return null;
+    }
+
+    function dataURLToBlob(dataUrl) {
+        var parts = dataUrl.split(',');
+        var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+        var bin = atob(parts[1]);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: mime });
+    }
+
+    function blobToDataURL(blob) {
+        return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () { resolve(String(reader.result)); };
+            reader.onerror = function () { reject(reader.error); };
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    function fmtDate(ts) {
+        try {
+            return new Date(ts).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+        } catch (e) {
+            return '';
+        }
+    }
+
+    /* ---------- الرسم ---------- */
+
+    function renderTypes() {
+        var box = $('typeChips');
+        box.innerHTML = '';
+        TYPES.forEach(function (item) {
+            var type = item.name;
+            var b = document.createElement('button');
+            b.className = 'chip type-chip' + (state.type === type ? ' is-on' : '');
+            b.type = 'button';
+            var icon = document.createElement('span');
+            icon.className = 'type-icon';
+            icon.textContent = item.icon;
+            var label = document.createElement('span');
+            label.textContent = item.name;
+            var code = document.createElement('span');
+            code.className = 'type-code';
+            code.textContent = item.code;
+            b.appendChild(icon);
+            b.appendChild(label);
+            b.appendChild(code);
+            b.onclick = function () {
+                warnMissingSides(state.type, state.number);
+                state.type = type;
+                state.number = '';
+                $('numberInput').value = '';
+                state.lastShot = null;
+                $('resultArea').innerHTML = '';
+                renderAll();
+            };
+            box.appendChild(b);
+        });
+    }
+
+    function numbersForType(type) {
+        var seen = {};
+        var out = [];
+        state.list.forEach(function (item) {
+            if (item.type !== type) return;
+            if (seen[item.number]) return;
+            seen[item.number] = true;
+            out.push(item.number);
+        });
+        return out.sort(function (a, b) {
+            var na = parseInt(a, 10), nb = parseInt(b, 10);
+            if (!isNaN(na) && !isNaN(nb)) return na - nb;
+            return String(a).localeCompare(String(b));
+        });
+    }
+
+    function renderNumbers() {
+        var box = $('numberChips');
+        box.innerHTML = '';
+        var numbers = numbersForType(state.type);
+        numbers.forEach(function (number) {
+            var b = document.createElement('button');
+            b.className = 'chip' + (state.number === number ? ' is-on' : '');
+            b.type = 'button';
+            b.textContent = number;
+            b.onclick = function () {
+                warnMissingSides(state.type, state.number);
+                state.number = number;
+                $('numberInput').value = number;
+                state.lastShot = null;
+                $('resultArea').innerHTML = '';
+                renderAll();
+            };
+            box.appendChild(b);
+        });
+        if (!numbers.length) {
+            var hint = document.createElement('span');
+            hint.className = 'muted';
+            hint.style.margin = '0';
+            hint.textContent = 'لسه مفيش أرقام محفوظة للنوع ده';
+            box.appendChild(hint);
+        }
+    }
+
+    function renderSides() {
+        var box = $('sideChips');
+        box.innerHTML = '';
+        SIDES.forEach(function (side) {
+            var saved = state.number && findMeta(state.type, state.number, side);
+            var b = document.createElement('button');
+            b.className = 'chip' + (state.side === side ? ' is-on' : '') + (saved ? '' : ' is-empty');
+            b.type = 'button';
+            b.innerHTML = '<span>' + side + '</span>' + (saved ? '<span class="dot"></span>' : '');
+            b.onclick = function () {
+                state.side = side;
+                state.lastShot = null;
+                $('resultArea').innerHTML = '';
+                renderAll();
+            };
+            box.appendChild(b);
+        });
+    }
+
+    function setSync(text) {
+        $('syncState').textContent = text || '';
+    }
+
+    function renderBaseline() {
+        var box = $('baselineBox');
+        if (!state.number) {
+            box.innerHTML = '<div class="empty-base">اختار أو اكتب رقم المعدة الأول</div>';
+            return;
+        }
+        var meta = findMeta(state.type, state.number, state.side);
+        if (!meta) {
+            box.innerHTML = '<div class="empty-base">مفيش صورة أساس محفوظة للجنب ده<br>صوّرها مرة واحدة وهتتحفظ</div>';
+            return;
+        }
+        box.innerHTML = '<div class="base-thumb"><div class="spinner">بيحمّل الأساس…</div></div>';
+        loadBaseline(state.type, state.number, state.side).then(function (row) {
+            if (!row) {
+                box.innerHTML = '<div class="empty-base">مفيش صورة أساس محفوظة للجنب ده</div>';
+                return;
+            }
+            box.innerHTML = '';
+            var wrap = document.createElement('div');
+            wrap.className = 'base-thumb';
+            var img = document.createElement('img');
+            img.src = row.dataUrl;
+            img.alt = 'صورة الأساس';
+            var metaBox = document.createElement('div');
+            metaBox.className = 'base-meta';
+            var strong = document.createElement('strong');
+            strong.textContent = 'الأساس محفوظ';
+            var span = document.createElement('span');
+            span.textContent = fmtDate(row.meta.takenAt) + ' · ' + Math.round((row.meta.bytes || 0) / 1024) + ' كيلوبايت';
+            metaBox.appendChild(strong);
+            metaBox.appendChild(span);
+            wrap.appendChild(img);
+            wrap.appendChild(metaBox);
+            box.appendChild(wrap);
+
+            var row2 = document.createElement('div');
+            row2.className = 'row';
+            row2.style.marginTop = '10px';
+            var del = document.createElement('button');
+            del.className = 'btn btn-quiet btn-danger';
+            del.type = 'button';
+            del.textContent = 'امسح الأساس';
+            del.onclick = function () {
+                if (!window.confirm('تمسح صورة الأساس للجنب ده؟')) return;
+                setSync('بيمسح…');
+                api('apiDeleteBaseline', state.type, state.number, state.side).then(function () {
+                    delete state.cache[keyOf(state.type, state.number, state.side)];
+                    return refresh();
+                }).then(function () {
+                    setSync('');
+                    toast('اتمسح');
+                }).catch(function (e) { setSync(''); toast(e.message); });
+            };
+            row2.appendChild(del);
+            box.appendChild(row2);
+        }).catch(function (e) {
+            box.innerHTML = '<div class="empty-base">' + e.message + '</div>';
+        });
+    }
+
+    function loadBaseline(type, number, side) {
+        var k = keyOf(type, number, side);
+        if (state.cache[k]) return Promise.resolve(state.cache[k]);
+        return api('apiGetBaseline', type, number, side).then(function (row) {
+            if (row) state.cache[k] = row;
+            return row;
+        });
+    }
+
+    function renderAll() {
+        renderTypes();
+        renderNumbers();
+        renderSides();
+        renderBaseline();
+        $('shootBtn').disabled = !state.number || state.busy;
+        $('shootBtn').textContent = state.number && findMeta(state.type, state.number, state.side) ? 'صوّر وقارن' : 'صوّر الأساس واحفظه';
+        var hasBase = !!(state.number && findMeta(state.type, state.number, state.side));
+        if ($('ghostBtn')) $('ghostBtn').hidden = !hasBase;
+    }
+
+
+    /* ---------- نوع التغيير، الصورة النهائية، السجل ---------- */
+
+    function loadImg(src) {
+        return new Promise(function (resolve, reject) {
+            var img = new Image();
+            img.onload = function () { resolve(img); };
+            img.onerror = function () { reject(new Error('مش قادر أقرا الصورة')); };
+            img.src = src;
+        });
+    }
+
+    function labelForRegion(baseData, shotData, W, H, region) {
+        var x0 = Math.max(0, Math.floor(region.x)), y0 = Math.max(0, Math.floor(region.y));
+        var x1 = Math.min(W, Math.ceil(region.x + region.w)), y1 = Math.min(H, Math.ceil(region.y + region.h));
+        var lumaD = 0, chromaD = 0, n = 0, strongEdges = 0;
+        for (var y = y0; y < y1; y += 1) {
+            for (var x = x0; x < x1; x += 1) {
+                var i = (y * W + x) * 4;
+                var l1 = 0.299 * baseData[i] + 0.587 * baseData[i + 1] + 0.114 * baseData[i + 2];
+                var l2 = 0.299 * shotData[i] + 0.587 * shotData[i + 1] + 0.114 * shotData[i + 2];
+                var dl = Math.abs(l2 - l1);
+                var dc = Math.abs((shotData[i] - l2) - (baseData[i] - l1)) +
+                         Math.abs((shotData[i + 1] - l2) - (baseData[i + 1] - l1)) +
+                         Math.abs((shotData[i + 2] - l2) - (baseData[i + 2] - l1));
+                if (dl + dc > 16) { lumaD += dl; chromaD += dc; n += 1; }
+                if (dl > 45) strongEdges += 1;
+            }
+        }
+        if (!n) return { label: 'تغيير', colour: 0 };
+        var colourShare = chromaD / ((lumaD + chromaD) || 1);
+        var edgeShare = strongEdges / n;
+        var boxArea = Math.max(1, (x1 - x0) * (y1 - y0));
+        var fill = ((region.share / 100) * W * H) / boxArea;
+        var aspect = Math.max((x1 - x0) / Math.max(1, y1 - y0), (y1 - y0) / Math.max(1, x1 - x0));
+        var label;
+        if (colourShare >= 0.58) label = 'تقشير دهان';
+        else if (aspect >= 2.6 || fill <= 0.22) label = 'احتكاك';
+        else if (colourShare <= 0.42 && edgeShare >= 0.15) label = 'خبطة';
+        else label = 'تغيير';
+        return { label: label, colour: colourShare };
+    }
+
+    function guideMessage(result) {
+        if (!result) return '';
+        var scaleErr = (result.scale || 1) - 1;
+        var dxFrac = (result.shift && result.width) ? result.shift.dx / result.width : 0;
+        var dyFrac = (result.shift && result.height) ? result.shift.dy / result.height : 0;
+        if (Math.abs(scaleErr) > 0.1) return scaleErr > 0 ? 'اتقدّم ناحية المعدة' : 'ابعد شوية لورا';
+        if (Math.abs(dxFrac) > 0.04) return dxFrac > 0 ? 'اتحرك ناحية اليمين' : 'اتحرك ناحية الشمال';
+        if (Math.abs(dyFrac) > 0.04) return dyFrac > 0 ? 'انزل شوية' : 'ارفع الكاميرا شوية';
+        return 'قرّب من نفس الزاوية بالظبط';
+    }
+
+    function analyseShot(baseUrl, shotUrl, result) {
+        return Promise.all([loadImg(baseUrl), loadImg(shotUrl)]).then(function (imgs) {
+            var W = result.width, H = result.height;
+            var c1 = document.createElement('canvas'); c1.width = W; c1.height = H;
+            c1.getContext('2d').drawImage(imgs[0], 0, 0, W, H);
+            var c2 = document.createElement('canvas'); c2.width = W; c2.height = H;
+            c2.getContext('2d').drawImage(imgs[1], 0, 0, W, H);
+            var d1 = c1.getContext('2d').getImageData(0, 0, W, H).data;
+            var d2 = c2.getContext('2d').getImageData(0, 0, W, H).data;
+            return result.regions.map(function (region) {
+                var info = labelForRegion(d1, d2, W, H, region);
+                return { region: region, label: info.label, colour: info.colour };
+            });
+        });
+    }
+
+    function buildReportImage(shotUrl, result, labels) {
+        return loadImg(shotUrl).then(function (img) {
+            var W = img.naturalWidth, H = img.naturalHeight;
+            var scale = result.width ? (W / result.width) : 1;
+            var pad = Math.round(W * 0.025);
+            var footer = Math.round(H * 0.17);
+            var c = document.createElement('canvas');
+            c.width = W; c.height = H + footer;
+            var x = c.getContext('2d');
+            x.drawImage(img, 0, 0, W, H);
+            labels.forEach(function (item, index) {
+                var r = item.region;
+                var rx = r.x * scale, ry = r.y * scale, rw = r.w * scale, rh = r.h * scale;
+                x.strokeStyle = '#ed313e';
+                x.lineWidth = Math.max(3, Math.round(W * 0.006));
+                x.strokeRect(rx, ry, rw, rh);
+                if (index === 0) {
+                    var text = item.label;
+                    x.font = 'bold ' + Math.round(W * 0.05) + 'px "Noto Kufi Arabic", Tahoma, sans-serif';
+                    var tw = x.measureText(text).width;
+                    var bw = tw + pad * 2;
+                    var bh = Math.round(W * 0.07);
+                    var bx = Math.min(Math.max(pad, rx), Math.max(pad, W - bw - pad));
+                    var by = Math.max(pad, ry - bh - Math.round(W * 0.01));
+                    x.fillStyle = 'rgba(0,0,0,0.72)';
+                    x.fillRect(bx, by, bw, bh);
+                    x.fillStyle = '#fff';
+                    x.textBaseline = 'middle';
+                    x.fillText(text, bx + pad, by + bh / 2);
+                }
+            });
+            x.fillStyle = '#111';
+            x.fillRect(0, H, W, footer);
+            x.fillStyle = '#fff';
+            x.textBaseline = 'top';
+            x.font = 'bold ' + Math.round(W * 0.042) + 'px "Noto Kufi Arabic", Tahoma, sans-serif';
+            x.fillText(typeCode(state.type) + ' · ' + state.type + ' ' + state.number + ' · ' + state.side, pad, H + Math.round(footer * 0.14));
+            x.font = Math.round(W * 0.032) + 'px "Noto Kufi Arabic", Tahoma, sans-serif';
+            x.fillStyle = '#c9c9c9';
+            x.fillText(fmtDate(Date.now()) + ' · ' + verdictOf(result).text, pad, H + Math.round(footer * 0.56));
+            return new Promise(function (resolve) { c.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.9); });
+        });
+    }
+
+    function shareOrSave(blob, caption) {
+        var name = 'فحص-' + (state.number || 'معدة') + '-' + state.side + '.jpg';
+        var file;
+        try { file = new File([blob], name, { type: 'image/jpeg' }); } catch (e) { file = null; }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            return navigator.share({ files: [file], text: caption }).catch(function () {});
+        }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 8000);
+        toast('الصورة اتحفظت على التليفون');
+        return Promise.resolve();
+    }
+
+    function saveComparison(result, labels, blob) {
+        var entry = {
+            type: state.type,
+            number: state.number,
+            side: state.side,
+            at: Date.now(),
+            verdict: verdictOf(result).text,
+            changedPct: Number(result.changedPct.toFixed(2)),
+            label: labels.length ? labels[0].label : 'مفيش تغيير',
+            regions: result.regions.length
+        };
+        return blobToDataURL(blob).then(function (dataUrl) {
+            return api('apiSaveResult', { entry: entry, dataUrl: dataUrl });
+        }).catch(function () {});
+    }
+
+    function missingSides(type, number) {
+        if (!type || !number) return [];
+        var saved = SIDES.filter(function (side) { return !!findMeta(type, number, side); });
+        if (!saved.length) return [];
+        return SIDES.filter(function (side) { return !findMeta(type, number, side); });
+    }
+
+    function warnMissingSides(type, number) {
+        var missing = missingSides(type, number);
+        if (!missing.length) return;
+        toast('لسه ما صوّرت: ' + missing.join(' · '));
+    }
+
+    function openGhost() {
+        loadBaseline(state.type, state.number, state.side).then(function (row) {
+            if (!row) return;
+            var wrap = document.createElement('div');
+            wrap.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column';
+            var stage = document.createElement('div');
+            stage.style.cssText = 'position:relative;flex:1;overflow:hidden;background:#000';
+            var video = document.createElement('video');
+            video.autoplay = true;
+            video.playsInline = true;
+            video.muted = true;
+            video.setAttribute('playsinline', '');
+            video.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+            var ghostImg = document.createElement('img');
+            ghostImg.src = row.dataUrl;
+            ghostImg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45;pointer-events:none';
+            stage.appendChild(video);
+            stage.appendChild(ghostImg);
+            var guideLine = document.createElement('div');
+            guideLine.textContent = 'بيدوّر على الزاوية…';
+            guideLine.style.cssText = 'position:absolute;inset-inline:12px;bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,0.62);color:#fff;font-size:17px;font-weight:600;text-align:center';
+            stage.appendChild(guideLine);
+            var bar = document.createElement('div');
+            bar.style.cssText = 'padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:#111';
+            var range = document.createElement('input');
+            range.type = 'range'; range.min = 0; range.max = 100; range.value = 45;
+            range.setAttribute('aria-label', 'شفافية الأساس');
+            range.oninput = function () { ghostImg.style.opacity = String(range.value / 100); };
+            var shoot = document.createElement('button');
+            shoot.type = 'button';
+            shoot.className = 'btn btn-main';
+            shoot.textContent = 'صوّر';
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'btn btn-quiet';
+            close.textContent = 'اقفل';
+            close.style.background = '#222';
+            close.style.color = '#fff';
+            close.style.borderColor = '#333';
+            bar.appendChild(range);
+            bar.appendChild(shoot);
+            bar.appendChild(close);
+            wrap.appendChild(stage);
+            wrap.appendChild(bar);
+            document.body.appendChild(wrap);
+            var stream = null;
+            var timer = null;
+            var guide = null;
+            try {
+                if (window.EquipCompare && window.EquipCompare.createGuide) {
+                    guide = window.EquipCompare.createGuide(ghostImg, 240);
+                }
+            } catch (e) { guide = null; }
+            var frame = document.createElement('canvas');
+            if (guide) { frame.width = guide.w; frame.height = guide.h; }
+            var frameCtx = guide ? frame.getContext('2d', { willReadFrequently: true }) : null;
+            function tick() {
+                if (!guide || !stream || !video.videoWidth) return;
+                try {
+                    frameCtx.drawImage(video, 0, 0, frame.width, frame.height);
+                    var out = guide.analyse(frame);
+                    guideLine.textContent = out.text;
+                    guideLine.style.background = out.ready ? 'rgba(20,120,80,0.9)' : 'rgba(0,0,0,0.62)';
+                } catch (e) { }
+            }
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+                    .then(function (s) {
+                        stream = s;
+                        video.srcObject = s;
+                        if (guide) timer = setInterval(tick, 800);
+                        return video.play().catch(function () {});
+                    })
+                    .catch(function () {
+                        video.style.display = 'none';
+                        stage.style.background = '#000';
+                        toast('الكاميرا الحية مش شغالة هنا — استخدم زرار صوّر');
+                    });
+            } else {
+                video.style.display = 'none';
+            }
+            function done() {
+                if (timer) clearInterval(timer);
+                if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+                wrap.remove();
+            }
+            close.onclick = done;
+            shoot.onclick = function () {
+                if (!stream || !video.videoWidth) { done(); $('cameraInput').click(); return; }
+                var c = document.createElement('canvas');
+                c.width = video.videoWidth;
+                c.height = video.videoHeight;
+                c.getContext('2d').drawImage(video, 0, 0);
+                c.toBlob(function (blob) {
+                    done();
+                    handleShot(new File([blob], 'shot.jpg', { type: 'image/jpeg' }));
+                }, 'image/jpeg', 0.92);
+            };
+        });
+    }
+
+    /* ---------- النتيجة ---------- */
+
+    function verdictOf(result) {
+        if (!result.ok) return { cls: 'clear', text: 'مش هقدر أقارن' };
+        if (result.changedPct <= 0.05) return { cls: 'none', text: 'مفيش تغيير ملحوظ' };
+        if (result.changedPct <= 0.5) return { cls: 'minor', text: 'تغيير بسيط' };
+        return { cls: 'clear', text: 'تغيير واضح' };
+    }
+
+    function positionWords(region, w, h) {
+        var cx = (region.x + region.w / 2) / w;
+        var cy = (region.y + region.h / 2) / h;
+        var v = cy < 0.34 ? 'فوق' : cy > 0.66 ? 'تحت' : 'في النص';
+        var hz = cx < 0.34 ? 'على الشمال' : cx > 0.66 ? 'على اليمين' : 'في النص';
+        return v + ' ' + hz;
+    }
+
+    function renderResult(result, baseUrl, shotUrl) {
+        var area = $('resultArea');
+        area.innerHTML = '';
+        var card = document.createElement('div');
+        card.className = 'card';
+
+        if (result.baselineFramed) {
+            var framedNote = document.createElement('p');
+            framedNote.className = 'note';
+            framedNote.textContent = 'الأساس ده فيه إطار أو حدود حوالين الصورة. الأفضل تصوّره تاني من غير فريم عشان المقارنة تبقى مظبوطة.';
+            card.appendChild(framedNote);
+        }
+
+        var v = verdictOf(result);
+        var head = document.createElement('p');
+        head.className = 'verdict ' + v.cls;
+        head.textContent = v.text + (result.ok && result.regions.length
+            ? ' — ' + result.regions.length + (result.regions.length === 1 ? ' منطقة' : ' مناطق') : '');
+        card.appendChild(head);
+
+        if (!result.ok) {
+            var warn = document.createElement('p');
+            warn.className = 'muted';
+            warn.textContent = result.problem;
+            card.appendChild(warn);
+            var advice = document.createElement('p');
+            advice.className = 'verdict minor';
+            advice.textContent = guideMessage(result);
+            card.appendChild(advice);
+
+            var box = document.createElement('div');
+            box.className = 'wipe';
+            var baseImg = document.createElement('img');
+            baseImg.src = baseUrl;
+            baseImg.alt = 'الأساس';
+            var topImg = document.createElement('img');
+            topImg.className = 'top';
+            topImg.src = shotUrl;
+            topImg.alt = 'صورتك';
+            topImg.style.clipPath = 'inset(0 50% 0 0)';
+            var t1 = document.createElement('span');
+            t1.className = 'tag start';
+            t1.textContent = 'الأساس';
+            var t2 = document.createElement('span');
+            t2.className = 'tag end';
+            t2.textContent = 'صورتك';
+            box.appendChild(baseImg);
+            box.appendChild(topImg);
+            box.appendChild(t1);
+            box.appendChild(t2);
+            card.appendChild(box);
+            var range = document.createElement('input');
+            range.type = 'range';
+            range.min = 0;
+            range.max = 100;
+            range.value = 50;
+            range.setAttribute('aria-label', 'اسحب تشوف الفرق');
+            range.oninput = function () {
+                topImg.style.clipPath = 'inset(0 ' + (100 - Number(range.value)) + '% 0 0)';
+            };
+            card.appendChild(range);
+            var hint = document.createElement('p');
+            hint.className = 'note';
+            hint.textContent = 'اسحب الشريط تشوف الأساس فوق صورتك، وصوّر تاني من نفس المكان.';
+            card.appendChild(hint);
+            var againBtn = document.createElement('button');
+            againBtn.type = 'button';
+            againBtn.className = 'btn btn-quiet';
+            againBtn.style.marginTop = '10px';
+            againBtn.textContent = 'صوّر تاني';
+            againBtn.onclick = function () { $('cameraInput').click(); };
+            card.appendChild(againBtn);
+            area.appendChild(card);
+            return;
+        }
+
+        var facts = document.createElement('div');
+        facts.className = 'facts';
+        [
+            ['مساحة التغيير', result.changedPct.toFixed(2) + '% من الصورة'],
+            ['مناطق متغيّرة', result.regions.length ? String(result.regions.length) : 'مفيش'],
+            ['فرق مكان الصورتين', (result.shift.dx || result.shift.dy)
+                ? Math.abs(result.shift.dx) + ' بكسل أفقي و' + Math.abs(result.shift.dy) + ' رأسي'
+                : 'مفيش']
+        ].forEach(function (pair) {
+            var row = document.createElement('div');
+            row.className = 'fact';
+            var a = document.createElement('span');
+            a.textContent = pair[0];
+            var b = document.createElement('b');
+            b.textContent = pair[1];
+            row.appendChild(a);
+            row.appendChild(b);
+            facts.appendChild(row);
+        });
+        card.appendChild(facts);
+
+        var tabs = document.createElement('div');
+        tabs.className = 'viewtabs';
+        var wipeBtn = document.createElement('button');
+        wipeBtn.type = 'button';
+        wipeBtn.className = 'chip is-on';
+        wipeBtn.textContent = 'بالسحب';
+        var mapBtn = document.createElement('button');
+        mapBtn.type = 'button';
+        mapBtn.className = 'chip';
+        mapBtn.textContent = 'خريطة التغيير';
+        tabs.appendChild(wipeBtn);
+        tabs.appendChild(mapBtn);
+        card.appendChild(tabs);
+
+        var view = document.createElement('div');
+        card.appendChild(view);
+
+        function drawWipe() {
+            view.innerHTML = '';
+            var box = document.createElement('div');
+            box.className = 'wipe';
+            var base = document.createElement('img');
+            base.src = baseUrl;
+            base.alt = 'الأساس';
+            var top = document.createElement('img');
+            top.className = 'top';
+            top.src = shotUrl;
+            top.alt = 'الرجوع';
+            var t1 = document.createElement('span');
+            t1.className = 'tag start';
+            t1.textContent = 'قبل';
+            var t2 = document.createElement('span');
+            t2.className = 'tag end';
+            t2.textContent = 'بعد';
+            box.appendChild(base);
+            box.appendChild(top);
+            box.appendChild(t1);
+            box.appendChild(t2);
+            var range = document.createElement('input');
+            range.type = 'range';
+            range.min = 0;
+            range.max = 100;
+            range.value = 50;
+            range.setAttribute('aria-label', 'اسحب للمقارنة');
+            range.oninput = function () {
+                top.style.clipPath = 'inset(0 ' + (100 - Number(range.value)) + '% 0 0)';
+            };
+            top.style.clipPath = 'inset(0 50% 0 0)';
+            view.appendChild(box);
+            view.appendChild(range);
+            var note = document.createElement('p');
+            note.className = 'note';
+            note.textContent = 'اسحب الشريط تشوف القديم والجديد.';
+            view.appendChild(note);
+        }
+
+        function drawMap() {
+            view.innerHTML = '';
+            var img = document.createElement('img');
+            img.className = 'map';
+            img.src = result.overlay;
+            img.alt = 'خريطة التغيير';
+            view.appendChild(img);
+            if (result.regions.length) {
+                var list = document.createElement('ol');
+                list.className = 'regions';
+                result.regions.forEach(function (region, index) {
+                    var li = document.createElement('li');
+                    li.textContent = 'منطقة ' + (index + 1) + ': ' +
+                        positionWords(region, result.width, result.height) + ' · ' + region.share.toFixed(2) + '%';
+                    list.appendChild(li);
+                });
+                view.appendChild(list);
+            }
+            var note = document.createElement('p');
+            note.className = 'note';
+            note.textContent = 'الأحمر هو اللي اتغيّر.';
+            view.appendChild(note);
+        }
+
+        wipeBtn.onclick = function () {
+            wipeBtn.className = 'chip is-on';
+            mapBtn.className = 'chip';
+            drawWipe();
+        };
+        mapBtn.onclick = function () {
+            mapBtn.className = 'chip is-on';
+            wipeBtn.className = 'chip';
+            drawMap();
+        };
+        drawWipe();
+
+        var labelLine = document.createElement('p');
+        labelLine.className = 'verdict minor';
+        labelLine.textContent = 'بيدوّر على نوع التغيير…';
+        card.appendChild(labelLine);
+
+        var reportSlot = document.createElement('div');
+        card.appendChild(reportSlot);
+
+        var shareRow = document.createElement('div');
+        shareRow.className = 'row';
+        shareRow.style.marginTop = '12px';
+        card.appendChild(shareRow);
+
+        var actions = document.createElement('div');
+        actions.className = 'row';
+        actions.style.marginTop = '8px';
+        var again = document.createElement('button');
+        again.type = 'button';
+        again.className = 'btn btn-quiet';
+        again.textContent = 'صوّر تاني';
+        again.onclick = function () { $('cameraInput').click(); };
+        actions.appendChild(again);
+        card.appendChild(actions);
+
+        analyseShot(baseUrl, shotUrl, result).then(function (labels) {
+            if (!labels.length) {
+                labelLine.textContent = 'مفيش تغيير يستاهل علامة';
+                labelLine.className = 'verdict none';
+                return;
+            }
+            labelLine.textContent = labels[0].label +
+                (labels.length > 1 ? ' — وفي ' + (labels.length - 1) + ' مكان تاني' : '');
+            labelLine.className = 'verdict ' + (labels[0].label === 'تغيير' ? 'minor' : 'clear');
+            return buildReportImage(shotUrl, result, labels).then(function (blob) {
+                var currentBlob = blob;
+                var preview = document.createElement('img');
+                preview.className = 'map';
+                preview.src = URL.createObjectURL(blob);
+                preview.alt = 'الصورة النهائية بالعلامة';
+                reportSlot.appendChild(preview);
+                var share = document.createElement('button');
+                share.type = 'button';
+                share.className = 'btn btn-main';
+                share.textContent = 'ابعتها على واتساب';
+                share.onclick = function () {
+                    shareOrSave(currentBlob, state.type + ' ' + state.number + ' · ' + state.side + ' · ' + labels[0].label);
+                };
+                var keep = document.createElement('button');
+                keep.type = 'button';
+                keep.className = 'btn btn-quiet';
+                keep.textContent = 'نزّل الصورة';
+                keep.onclick = function () {
+                    var a = document.createElement('a');
+                    a.href = URL.createObjectURL(currentBlob);
+                    a.download = 'فحص-' + state.number + '-' + state.side + '.jpg';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                };
+                var fix = document.createElement('button');
+                fix.type = 'button';
+                fix.className = 'btn btn-quiet';
+                fix.textContent = 'مش كده؟ غيّر النوع';
+                fix.onclick = function () {
+                    var order = ['خبطة', 'احتكاك', 'تقشير دهان', 'تغيير'];
+                    var at = order.indexOf(labels[0].label);
+                    labels[0].label = order[(at + 1) % order.length];
+                    labelLine.textContent = labels[0].label;
+                    fix.disabled = true;
+                    buildReportImage(shotUrl, result, labels).then(function (b) {
+                        currentBlob = b;
+                        preview.src = URL.createObjectURL(b);
+                        fix.disabled = false;
+                    });
+                };
+                shareRow.appendChild(share);
+                shareRow.appendChild(keep);
+                shareRow.appendChild(fix);
+                return saveComparison(result, labels, blob);
+            });
+        }).catch(function () {
+            labelLine.textContent = 'مش قادر أحدد نوع التغيير';
+        });
+
+        area.appendChild(card);
+        area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    /* ---------- التصوير ---------- */
+
+    function handleShot(file) {
+        if (!file) return;
+        state.busy = true;
+        renderAll();
+        setSync('بيجهّز الصورة…');
+        var basePromise = loadBaseline(state.type, state.number, state.side);
+        var shrinkPromise = window.EquipCompare.shrink(file, 1400);
+
+        Promise.all([basePromise, shrinkPromise]).then(function (out) {
+            var baseline = out[0];
+            var shot = out[1];
+            var shotUrl = URL.createObjectURL(shot.blob);
+            state.lastShot = { shot: shot, shotUrl: shotUrl };
+
+            if (!baseline) {
+                setSync('');
+                state.busy = false;
+                renderAll();
+                offerSaveAsBaseline(shot, shotUrl);
+                return;
+            }
+            setSync('بيقارن…');
+            var baseBlob = dataURLToBlob(baseline.dataUrl);
+            return window.EquipCompare.compare(baseBlob, shot.blob).then(function (result) {
+                setSync('');
+                state.busy = false;
+                renderAll();
+                renderResult(result, baseline.dataUrl, shotUrl);
+            });
+        }).catch(function (err) {
+            setSync('');
+            state.busy = false;
+            renderAll();
+            toast(err.message || 'حصلت مشكلة');
+        });
+    }
+
+    function offerSaveAsBaseline(shot, shotUrl) {
+        var area = $('resultArea');
+        area.innerHTML = '';
+        var card = document.createElement('div');
+        card.className = 'card';
+        var p = document.createElement('p');
+        p.className = 'verdict minor';
+        p.textContent = 'مفيش أساس محفوظ للجنب ده';
+        card.appendChild(p);
+        var img = document.createElement('img');
+        img.className = 'map';
+        img.src = shotUrl;
+        img.alt = 'الصورة اللي اتاخدت';
+        card.appendChild(img);
+        var note = document.createElement('p');
+        note.className = 'muted';
+        note.textContent = 'لو الصورة دي نضيفة ومن الزاوية الصح، احفظها كأساس للمقارنات الجاية.';
+        card.appendChild(note);
+        var row = document.createElement('div');
+        row.className = 'row';
+        var save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'btn btn-main';
+        save.textContent = 'احفظها كأساس';
+        save.onclick = function () {
+            save.disabled = true;
+            setSync('بيحفظ على Drive…');
+            blobToDataURL(shot.blob).then(function (dataUrl) {
+                return api('apiSaveBaseline', {
+                    type: state.type,
+                    number: state.number,
+                    side: state.side,
+                    dataUrl: dataUrl,
+                    takenAt: Date.now(),
+                    w: shot.w,
+                    h: shot.h
+                });
+            }).then(function (meta) {
+                state.cache[keyOf(state.type, state.number, state.side)] = { meta: meta, dataUrl: null };
+                return refresh();
+            }).then(function () {
+                setSync('');
+                area.innerHTML = '';
+                toast('اتحفظ الأساس');
+            }).catch(function (e) {
+                setSync('');
+                save.disabled = false;
+                toast(e.message || 'مش عارف أحفظ');
+            });
+        };
+        var again = document.createElement('button');
+        again.type = 'button';
+        again.className = 'btn btn-quiet';
+        again.textContent = 'صوّر تاني';
+        again.onclick = function () { $('cameraInput').click(); };
+        row.appendChild(save);
+        row.appendChild(again);
+        card.appendChild(row);
+        area.appendChild(card);
+        area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    /* ---------- شاشة المعدات ---------- */
+
+    function buildUnitReport(g, pairs) {
+        var cols = 3, cellW = 300, cellH = 230, pad = 16;
+        var rowsN = Math.ceil(pairs.length / cols) || 1;
+        var W = cols * cellW + pad * 2;
+        var headerH = 110, footerH = 70;
+        var H = headerH + rowsN * cellH + footerH;
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var x = c.getContext('2d');
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#111'; x.fillRect(0, 0, W, headerH);
+        x.fillStyle = '#fff'; x.textBaseline = 'top';
+        x.font = 'bold 40px "Noto Kufi Arabic", Tahoma, sans-serif';
+        x.fillText(typeCode(g.type) + ' · ' + g.type + ' ' + g.number, pad, 18);
+        x.font = '24px "Noto Kufi Arabic", Tahoma, sans-serif';
+        x.fillStyle = '#c9c9c9';
+        x.fillText('تقرير فحص · ' + fmtDate(Date.now()), pad, 70);
+        pairs.forEach(function (pair, i) {
+            var cx = pad + (i % cols) * cellW;
+            var cy = headerH + Math.floor(i / cols) * cellH;
+            var boxW = cellW - pad, boxH = cellH - 62;
+            if (pair.img) {
+                var scale = Math.min(boxW / pair.img.naturalWidth, boxH / pair.img.naturalHeight);
+                var dw = pair.img.naturalWidth * scale, dh = pair.img.naturalHeight * scale;
+                x.drawImage(pair.img, cx + (boxW - dw) / 2, cy + pad + (boxH - dh) / 2, dw, dh);
+            }
+            x.fillStyle = '#111';
+            x.font = 'bold 24px "Noto Kufi Arabic", Tahoma, sans-serif';
+            x.fillText(pair.side, cx + 4, cy + boxH + 16);
+            x.font = '20px "Noto Kufi Arabic", Tahoma, sans-serif';
+            x.fillStyle = '#585254';
+            x.fillText(pair.note || 'أساس محفوظ', cx + 4, cy + boxH + 44);
+        });
+        x.fillStyle = '#f4efec'; x.fillRect(0, H - footerH, W, footerH);
+        x.fillStyle = '#585254';
+        x.font = '20px "Noto Kufi Arabic", Tahoma, sans-serif';
+        x.fillText('فحص المعدات · صورة الأساس لكل جنب', pad, H - footerH + 22);
+        return new Promise(function (res) { c.toBlob(function (b) { res(b); }, 'image/jpeg', 0.9); });
+    }
+
+    var unitFilter = '';
+
+    function renderUnits() {
+        var box = $('unitsList');
+        if (!box.querySelector('#unitSearch')) {
+            box.innerHTML = '';
+            var searchCard = document.createElement('div');
+            searchCard.className = 'card';
+            var field = document.createElement('input');
+            field.className = 'field';
+            field.id = 'unitSearch';
+            field.type = 'search';
+            field.placeholder = 'دوّر برقم المعدة';
+            field.oninput = function () {
+                unitFilter = this.value.trim();
+                renderUnitList();
+            };
+            searchCard.appendChild(field);
+            box.appendChild(searchCard);
+            var wrap = document.createElement('div');
+            wrap.id = 'unitListWrap';
+            box.appendChild(wrap);
+        }
+        renderUnitList();
+    }
+
+    function renderUnitList() {
+        var wrap = $('unitListWrap');
+        if (!wrap) return;
+        wrap.innerHTML = '';
+        if (!state.list.length) {
+            wrap.innerHTML = '<div class="card"><p class="muted" style="margin:0">لسه مفيش أساسيات محفوظة. صوّر أول معدة من شاشة «افحص».</p></div>';
+            return;
+        }
+        var items = state.list.filter(function (item) {
+            return !unitFilter || String(item.number).indexOf(unitFilter) >= 0;
+        });
+        if (!items.length) {
+            wrap.innerHTML = '<div class="card"><p class="muted" style="margin:0">مفيش معدة بالرقم ده.</p></div>';
+            return;
+        }
+        var groups = {};
+        var order = [];
+        items.forEach(function (item) {
+            var gk = item.type + '|' + item.number;
+            if (!groups[gk]) { groups[gk] = { type: item.type, number: item.number, sides: {} }; order.push(gk); }
+            groups[gk].sides[item.side] = item;
+        });
+        order.forEach(function (gk) {
+            var g = groups[gk];
+            var card = document.createElement('div');
+            card.className = 'card';
+            var head = document.createElement('div');
+            head.className = 'unit-row';
+            head.style.paddingTop = '0';
+            var name = document.createElement('div');
+            name.className = 'name';
+            name.textContent = typeCode(g.type) + ' · ' + g.type + ' ' + g.number;
+            var sub = document.createElement('div');
+            sub.className = 'sub';
+            var savedCount = Object.keys(g.sides).length;
+            var missing = SIDES.filter(function (side) { return !g.sides[side]; });
+            sub.textContent = savedCount + ' جوانب محفوظة' + (missing.length ? ' · ناقص: ' + missing.join('، ') : '');
+            head.appendChild(name);
+            head.appendChild(sub);
+            card.appendChild(head);
+
+            var grid = document.createElement('div');
+            grid.className = 'sides-grid';
+            SIDES.forEach(function (side) {
+                var cell = document.createElement('div');
+                cell.className = 'side-cell';
+                var meta = g.sides[side];
+                if (meta) {
+                    var img = document.createElement('img');
+                    img.alt = side;
+                    img.loading = 'lazy';
+                    cell.appendChild(img);
+                    loadBaseline(meta.type, meta.number, meta.side).then(function (row) {
+                        if (row) img.src = row.dataUrl;
+                    }).catch(function () {});
+                } else {
+                    var none = document.createElement('div');
+                    none.className = 'none';
+                    none.textContent = '—';
+                    cell.appendChild(none);
+                }
+                var label = document.createElement('div');
+                label.textContent = side;
+                cell.appendChild(label);
+                cell.style.cursor = 'pointer';
+                cell.onclick = function () {
+                    state.type = g.type;
+                    state.number = g.number;
+                    state.side = side;
+                    $('numberInput').value = g.number;
+                    $('resultArea').innerHTML = '';
+                    show('check');
+                    renderAll();
+                };
+                grid.appendChild(cell);
+            });
+            card.appendChild(grid);
+
+            var histBtn = document.createElement('button');
+            histBtn.type = 'button';
+            histBtn.className = 'btn btn-quiet';
+            histBtn.style.marginTop = '10px';
+            histBtn.textContent = 'سجل الفحوصات';
+            var histBox = document.createElement('div');
+            histBtn.onclick = function () {
+                histBtn.disabled = true;
+                histBox.innerHTML = '<div class="spinner">بيحمّل السجل…</div>';
+                api('apiUnitHistory', g.type, g.number).then(function (rows) {
+                    histBtn.disabled = false;
+                    histBox.innerHTML = '';
+                    if (!rows || !rows.length) {
+                        histBox.innerHTML = '<p class="muted" style="margin:8px 0 0">مفيش فحوصات مسجّلة للمعدة دي لسه.</p>';
+                        return;
+                    }
+                    rows.forEach(function (row) {
+                        var line = document.createElement('div');
+                        line.className = 'fact';
+                        var left = document.createElement('span');
+                        left.textContent = fmtDate(row.at) + ' · ' + row.side;
+                        var right = document.createElement('b');
+                        right.textContent = (row.label || row.verdict) + ' · ' + row.changedPct + '%';
+                        line.appendChild(left);
+                        line.appendChild(right);
+                        if (row.fileUrl) {
+                            var link = document.createElement('a');
+                            link.href = row.fileUrl;
+                            link.target = '_blank';
+                            link.rel = 'noopener';
+                            link.textContent = 'افتح';
+                            link.style.marginInlineStart = '8px';
+                            link.style.fontSize = '13px';
+                            line.appendChild(link);
+                        }
+                        histBox.appendChild(line);
+                    });
+                }).catch(function (e) {
+                    histBtn.disabled = false;
+                    histBox.innerHTML = '';
+                    toast(e.message || 'مش قادر أجيب السجل');
+                });
+            };
+            card.appendChild(histBtn);
+            card.appendChild(histBox);
+
+            var reportBtn = document.createElement('button');
+            reportBtn.type = 'button';
+            reportBtn.className = 'btn btn-quiet';
+            reportBtn.style.marginTop = '8px';
+            reportBtn.textContent = 'تقرير المعدة';
+            reportBtn.onclick = function () {
+                reportBtn.disabled = true;
+                var sides = SIDES.filter(function (side) { return !!g.sides[side]; });
+                Promise.all(sides.map(function (side) {
+                    return loadBaseline(g.type, g.number, side).catch(function () { return null; });
+                })).then(function (rows) {
+                    return Promise.all(rows.map(function (row) {
+                        return row ? loadImg(row.dataUrl).catch(function () { return null; }) : Promise.resolve(null);
+                    })).then(function (imgs) {
+                        var pairs = sides.map(function (side, i) { return { side: side, img: imgs[i] }; });
+                        return buildUnitReport(g, pairs);
+                    });
+                }).then(function (blob) {
+                    reportBtn.disabled = false;
+                    return shareOrSave(blob, 'تقرير ' + g.type + ' ' + g.number);
+                }).catch(function () {
+                    reportBtn.disabled = false;
+                    toast('مش قادر أجهّز التقرير');
+                });
+            };
+            card.appendChild(reportBtn);
+            wrap.appendChild(card);
+        });
+    }
+
+    /* ---------- الإعدادات ---------- */
+
+    function renderSettings() {
+        api('apiInfo').then(function (info) {
+            var el = $('folderInfo');
+            el.innerHTML = '';
+            var a = document.createElement('a');
+            a.href = info.folderUrl;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = 'افتح فولدر الصور على Drive';
+            el.appendChild(document.createTextNode('كل صور الأساس محفوظة في فولدر «' + info.folderName + '» على Drive بتاعك. '));
+            el.appendChild(a);
+            if (info.email) {
+                el.appendChild(document.createTextNode(' الحساب: ' + info.email));
+            }
+        }).catch(function () {});
+
+        var total = 0;
+        state.list.forEach(function (item) { total += item.bytes || 0; });
+        $('storageInfo').textContent = state.list.length + ' صورة أساس · ' + (total / 1048576).toFixed(1) + ' ميجابايت';
+    }
+
+    /* ---------- التنقل والتحميل ---------- */
+
+    function show(screen) {
+        ['check', 'units', 'settings'].forEach(function (name) {
+            $('screen-' + name).hidden = name !== screen;
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+            tab.classList.toggle('is-on', tab.getAttribute('data-screen') === screen);
+        });
+        if (screen === 'units') renderUnits();
+        if (screen === 'settings') renderSettings();
+    }
+
+    function refresh() {
+        setSync('بيحمّل…');
+        return api('apiList').then(function (items) {
+            state.list = items || [];
+            setSync('');
+            renderAll();
+            return state.list;
+        }).catch(function (e) {
+            setSync('');
+            toast(e.message || 'مش قادر أوصل للسيرفر');
+        });
+    }
+
+    function boot() {
+        Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+            tab.onclick = function () { show(tab.getAttribute('data-screen')); };
+        });
+
+        $('numberInput').addEventListener('input', function () {
+            var value = this.value.replace(/[^\d\u0660-\u0669A-Za-z\-]/g, '');
+            this.value = value;
+            if (state.number && value.trim() !== state.number) warnMissingSides(state.type, state.number);
+            state.number = value.trim();
+            state.lastShot = null;
+            $('resultArea').innerHTML = '';
+            renderAll();
+        });
+
+        $('shootBtn').onclick = function () { $('cameraInput').click(); };
+        if ($('ghostBtn')) $('ghostBtn').onclick = function () { openGhost(); };
+        $('galleryBtn').onclick = function () { $('galleryInput').click(); };
+        $('cameraInput').addEventListener('change', function () {
+            var file = this.files && this.files[0];
+            this.value = '';
+            handleShot(file);
+        });
+        $('galleryInput').addEventListener('change', function () {
+            var file = this.files && this.files[0];
+            this.value = '';
+            handleShot(file);
+        });
+
+        $('exportBtn').onclick = function () {
+            setSync('بيجهّز النسخة…');
+            api('apiExportToDrive').then(function (info) {
+                setSync('');
+                window.open(info.url, '_blank');
+                toast('النسخة اتحفظت في Drive');
+            }).catch(function (e) {
+                setSync('');
+                toast(e.message || 'مش قادر أعمل نسخة');
+            });
+        };
+        $('importBtn').onclick = function () { $('importInput').click(); };
+        $('importInput').addEventListener('change', function () {
+            var file = this.files && this.files[0];
+            this.value = '';
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function () {
+                var payload;
+                try {
+                    payload = JSON.parse(String(reader.result));
+                } catch (e) {
+                    toast('الملف مش مقروء');
+                    return;
+                }
+                setSync('بيستورد…');
+                api('apiImportAll', payload).then(function (count) {
+                    state.cache = {};
+                    return refresh().then(function () {
+                        setSync('');
+                        toast('اتضاف ' + count + ' صورة أساس');
+                    });
+                }).catch(function (e) {
+                    setSync('');
+                    toast(e.message || 'مش قادر أستورد');
+                });
+            };
+            reader.readAsText(file);
+        });
+
+        $('galleryBtn').hidden = false;
+
+        refresh();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();
+
+</script>
+<script>
+if ("serviceWorker" in navigator) { window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+</script>
+
+</body>
+</html>
