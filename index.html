@@ -1739,7 +1739,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                     .then(function (s) {
                         stream = s;
                         video.srcObject = s;
-                        if (guide) timer = setInterval(tick, 250);
+                        timer = setInterval(tick, 250);
                         return video.play().catch(function () {});
                     })
                     .catch(function () {
