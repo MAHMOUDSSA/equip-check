@@ -1747,6 +1747,13 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
             advice.textContent = guideMessage(result);
             card.appendChild(advice);
 
+            var retap = document.createElement('button');
+            retap.type = 'button';
+            retap.className = 'btn btn-quiet';
+            retap.textContent = 'غيّر مكان الرقم';
+            retap.onclick = function () { retapNumber(); };
+            card.appendChild(retap);
+
             var box = document.createElement('div');
             box.className = 'wipe';
             var baseImg = document.createElement('img');
@@ -2041,6 +2048,33 @@ input[type=range]{width:100%;height:36px;accent-color:var(--teal)}
                     resolve(box);
                 }).catch(function () { resolve(box); });
             });
+        });
+    }
+
+    function retapNumber() {
+        var shot = state.lastShot;
+        setSync('دوس على الرقم في صورة الأساس…');
+        loadBaseline(state.type, state.number, state.side).then(function (baseline) {
+            if (!baseline) {
+                setSync('');
+                toast('مفيش أساس محفوظ للجنب ده');
+                return;
+            }
+            return askNumberBox(baseline, baseline.meta || {}).then(function (box) {
+                if (!shot) {
+                    setSync('');
+                    toast('صوّر الصورة تاني');
+                    return;
+                }
+                setSync('بيقارن…');
+                return anchorCompareWith(baseline, shot.shot, box).then(function (result) {
+                    setSync('');
+                    renderResult(result, baseline.dataUrl, shot.shotUrl);
+                });
+            });
+        }).catch(function () {
+            setSync('');
+            toast('حصلت مشكلة في تحديد الرقم');
         });
     }
 
